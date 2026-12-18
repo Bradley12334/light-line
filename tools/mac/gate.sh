@@ -31,9 +31,14 @@ mkdir -p "$TOOLS"
 export PATH="$TOOLS/node/bin:$TOOLS/bin:$PATH"
 if ! command -v node >/dev/null; then
   arch=$(uname -m); [ "$arch" = "x86_64" ] && arch=x64
-  file=$(curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | awk '{print $2}' | grep "darwin-$arch.tar.gz$")
-  [ -n "$file" ] || fail "Could not find the Node download."
+  sums=$(curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt) || fail "Could not get the Node checksums."
+  file=$(echo "$sums" | awk '{print $2}' | grep "darwin-$arch.tar.gz$")
+  want=$(echo "$sums" | awk -v f="$file" '$2 == f {print $1}')
+  [ -n "$file" ] && [ -n "$want" ] || fail "Could not find the Node download."
   curl -fSL "https://nodejs.org/dist/latest-v24.x/$file" -o "$TOOLS/node.tgz" || fail "Node download failed."
+  got=$(shasum -a 256 "$TOOLS/node.tgz" | awk '{print $1}')
+  [ "$got" = "$want" ] || { rm -f "$TOOLS/node.tgz"; fail "The Node download did not match its checksum."; }
+  echo "Node download checksum OK."
   rm -rf "$TOOLS/node" && mkdir -p "$TOOLS/node" && tar xzf "$TOOLS/node.tgz" -C "$TOOLS/node" --strip-components 1 && rm "$TOOLS/node.tgz"
 fi
 node --version || fail "Node did not install."
