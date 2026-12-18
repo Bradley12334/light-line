@@ -36,7 +36,9 @@ To run the app, open the project in Android Studio with the PICO Spatial plugin 
 On a Mac there are two scripts in `tools/mac`. `check.sh` reports whether the Mac can run the PICO emulator (chip, memory, free disk). `gate.sh` installs the PICO CLI, starts a PICO emulator on the 6.3 line, builds the app and opens it in the emulator. Install Android Studio and open it once first.
 
     curl -fsSL https://raw.githubusercontent.com/Bradley12334/light-line/main/tools/mac/check.sh | bash
-    curl -fsSL https://raw.githubusercontent.com/Bradley12334/light-line/main/tools/mac/gate.sh | bash The build setup follows PICO's official Spatial SDK samples (Apache License 2.0).
+    curl -fsSL https://raw.githubusercontent.com/Bradley12334/light-line/main/tools/mac/gate.sh | bash
+
+The build setup follows PICO's official Spatial SDK samples (Apache License 2.0).
 
 ## Status
 
