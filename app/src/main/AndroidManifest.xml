@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application
+        android:name=".LightLineApplication"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.LightLine"
+        tools:targetApi="35">
+
+        <activity
+            android:name=".LaunchActivity"
+            android:exported="true"
+            android:theme="@style/Theme.LightLine">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- The first window, the checks panel. Keys as in PICO's Spatial SDK samples. -->
+            <meta-data
+                android:name="pico.spatial.windowcontainer.id"
+                android:value="Default" />
+            <!-- 1: a flat window -->
+            <meta-data
+                android:name="pico.spatial.windowcontainer.style"
+                android:value="1" />
+            <!-- Starting size in dp -->
+            <meta-data
+                android:name="pico.spatial.windowcontainer.defaultsize"
+                android:value="1000x720" />
+            <!-- 1: can't be made smaller than the content's minimum size -->
+            <meta-data
+                android:name="pico.spatial.windowcontainer.resizetype"
+                android:value="1" />
+            <!-- 1: scales so it stays readable at any distance -->
+            <meta-data
+                android:name="pico.spatial.windowcontainer.worldscaletype"
+                android:value="1" />
+            <!-- 1: frosted glass background -->
+            <meta-data
+                android:name="pico.spatial.windowcontainer.materialbackground"
+                android:value="1" />
+        </activity>
+    </application>
+
+</manifest>

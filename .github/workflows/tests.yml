@@ -13,4 +13,5 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - run: ./gradlew test --no-daemon
+      - name: Run the rules tests and build the PICO app
+        run: ./gradlew :core:test :app:assembleDebug --no-daemon

@@ -6,9 +6,10 @@ It starts with one council: Reading Borough Council's Design Guide to House Exte
 
 ## What's here so far
 
-`core` is the rules engine. It is plain Kotlin with no Android or XR code, so it can be tested on any computer. The headset app will be built on top of it.
+* `core` is the rules engine. It is plain Kotlin with no Android or XR code, so it can be tested on any computer.
+* `app` is the PICO app, built with the PICO Spatial SDK 6.3.4 for PICO OS 6. Right now it opens one window, the checks panel. Pick single or two storey, drag the depth, and every check reruns straight away on a demo street. The 3D street and the light lines come next.
 
-It checks a proposed rear extension against these tests from paragraph 7.1.1 of the guide (paraphrased, not quoted):
+The rules engine checks a proposed rear extension against these tests from paragraph 7.1.1 of the guide (paraphrased, not quoted):
 
 * A two storey rear extension should stay behind a 45° line drawn from the middle of any habitable room window in the neighbouring home. A single storey one gets a 60° line.
 * An extension that goes more than 4 m out from the existing home is flagged. The guide says more may be fine if it is justified, so this is a flag, not a fail.
@@ -23,15 +24,18 @@ Habitable rooms are kitchens, living rooms, dining rooms and bedrooms. Bathrooms
 * No open data has the positions of the windows next door, so the user places them. The result is a screening check, not a planning decision.
 * For each window it works out how far the extension reaches past the line, measured straight out from the window. For a normal rear extension, that is how much depth would need to come off to pass.
 
-## Run the tests
+## Build and test
 
-You need Java installed. Gradle downloads everything else, including Java 17 for the build if you don't have it.
+You need Java 17 or newer. Android Studio comes with one.
 
-    ./gradlew test
+    ./gradlew :core:test           # the rules tests
+    ./gradlew :app:assembleDebug   # the PICO app
+
+To run the app, open the project in Android Studio with the PICO Spatial plugin and start a PICO emulator. The build setup follows PICO's official Spatial SDK samples (Apache License 2.0).
 
 ## Status
 
-Started on 18 December 2026. Next is the headset app itself: the street model, the extension you can drag, and the lines drawn in the space.
+Started on 18 December 2026. Done: the rules engine and the first headset window. Next: the street model in a 3D volume, the extension you can drag, and the lines drawn in the space.
 
 ## Licence
 
