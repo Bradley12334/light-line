@@ -42,7 +42,10 @@ private val FailRed = Color(0xFFC62828)
 fun ChecksWindow(modifier: Modifier = Modifier) {
     var storeys by remember { mutableIntStateOf(2) }
     var depth by remember { mutableFloatStateOf(DemoStreet.START_DEPTH_METRES.toFloat()) }
-    val assessment = DemoStreet.assess(depth.toDouble(), storeys)
+    // The handle glides freely. The label and the checks use the depth rounded to 0.1 m,
+    // so the checks only rerun when that rounded figure changes.
+    val shownDepth = (depth * 10f).roundToInt() / 10.0
+    val assessment = remember(shownDepth, storeys) { DemoStreet.assess(shownDepth, storeys) }
 
     Column(
         modifier = modifier.fillMaxSize().padding(40.dp),
@@ -67,13 +70,13 @@ fun ChecksWindow(modifier: Modifier = Modifier) {
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Depth ${String.format(Locale.UK, "%.1f", depth)} m",
+                text = "Depth ${String.format(Locale.UK, "%.1f", shownDepth)} m",
                 style = PicoTheme.typography.titleMedium,
                 modifier = Modifier.width(180.dp),
             )
             Slider(
                 value = depth,
-                onValueChange = { depth = (it * 10f).roundToInt() / 10f },
+                onValueChange = { depth = it },
                 modifier = Modifier.width(480.dp).height(32.dp),
                 valueRange = DemoStreet.MIN_DEPTH_METRES.toFloat()..DemoStreet.MAX_DEPTH_METRES.toFloat(),
                 sliderSpec = SliderDefaults.Small,
