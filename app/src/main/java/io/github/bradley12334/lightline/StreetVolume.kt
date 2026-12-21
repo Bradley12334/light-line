@@ -64,6 +64,9 @@ import lightline.rules.Assessment
 /** The id of the street volume, used to declare it in [mainApp] and to open it from the checks window. */
 const val STREET_VOLUME_ID = "Street"
 
+/** How wide the street volume asks to be. The labels are sized against this. */
+const val STREET_VOLUME_WIDTH_METRES = 1.4f
+
 private const val TAG = "LightLineStreet"
 
 /** How much of the volume the street fills, so nothing touches the edges. */
@@ -89,8 +92,14 @@ fun StreetVolume(modifier: Modifier = Modifier) {
     val scene = remember { StreetScene() }
     val context = LocalContext.current
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
-    // Label sizes are set in real metres, so they stay clear of each other whatever a dp comes out as.
-    val millimetre = LocalPhysicalLengthConverter.current.lengthToDp(0.001f, LengthUnit.Meters)
+    // PICO makes the volume bigger as it moves away, so the labels are sized as a share of its width. That keeps
+    // them in step with the street. One unit is a millimetre when the volume is the size it asked for.
+    val realMillimetre = LocalPhysicalLengthConverter.current.lengthToDp(0.001f, LengthUnit.Meters)
+    val unit = if (viewSize.width == 0) {
+        realMillimetre
+    } else {
+        with(LocalDensity.current) { viewSize.width.toDp() } / (STREET_VOLUME_WIDTH_METRES * 1000)
+    }
 
     SpatialView(
         modifier = modifier
@@ -116,7 +125,7 @@ fun StreetVolume(modifier: Modifier = Modifier) {
         attachments = {
             StreetLabel.entries.forEach { label ->
                 AttachmentPanel(id = label, alignment = AttachmentPanelComponent.Alignment.BOTTOM_CENTER) {
-                    PicoTheme { CheckLabelPanel(label, millimetre) }
+                    PicoTheme { CheckLabelPanel(label, unit) }
                 }
             }
         },
@@ -176,7 +185,7 @@ private enum class StreetLabel(val x: Double, val y: Double, val words: (Assessm
 
 /** One label. It reads the shared depth itself, so it changes as you drag. */
 @Composable
-private fun CheckLabelPanel(label: StreetLabel, millimetre: Dp) {
+private fun CheckLabelPanel(label: StreetLabel, unit: Dp) {
     val depth = StreetState.shownDepth
     val storeys = StreetState.storeys
     val words = remember(depth, storeys) { label.words(DemoStreet.assess(depth, storeys)) }
@@ -188,24 +197,24 @@ private fun CheckLabelPanel(label: StreetLabel, millimetre: Dp) {
     }
     Column(
         modifier = Modifier
-            .background(background, RoundedCornerShape(millimetre * 5))
-            .padding(horizontal = millimetre * 7, vertical = millimetre * 4),
+            .background(background, RoundedCornerShape(unit * 8))
+            .padding(horizontal = unit * 14, vertical = unit * 8),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         with(LocalDensity.current) {
             Text(
                 text = words.title,
                 color = text,
-                fontSize = (millimetre * 15).toSp(),
-                lineHeight = (millimetre * 18).toSp(),
+                fontSize = (unit * 28).toSp(),
+                lineHeight = (unit * 33).toSp(),
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
             )
             Text(
                 text = words.detail,
                 color = text,
-                fontSize = (millimetre * 11.5f).toSp(),
-                lineHeight = (millimetre * 14).toSp(),
+                fontSize = (unit * 22).toSp(),
+                lineHeight = (unit * 26).toSp(),
                 maxLines = 1,
             )
         }
