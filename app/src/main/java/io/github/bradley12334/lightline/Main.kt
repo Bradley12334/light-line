@@ -24,11 +24,12 @@ fun mainApp(scope: SpatialAppScope) =
             }
         }
 
-        // A 3D volume for the street model. The street is about 49 m by 27 m, so this is roughly 1:60.
+        // A 3D volume for the street model. The street is about 49 m by 27 m, so this is roughly 1:40.
+        // Big enough to read from where it opens, without moving closer.
         WindowContainer(
             id = STREET_VOLUME_ID,
             form = Form.Volumetric,
-            defaultSize = WindowContainerSize(width = 0.9f, height = 0.35f, depth = 0.55f, unit = LengthUnit.Meters),
+            defaultSize = WindowContainerSize(width = STREET_VOLUME_WIDTH_METRES, height = 0.5f, depth = 0.8f, unit = LengthUnit.Meters),
             // No frosted glass: left on, it draws a blank white wall across the back of the volume.
             enableMaterialBackground = false,
             // Ask to start just to the right of the checks window. The headset may place it elsewhere.
