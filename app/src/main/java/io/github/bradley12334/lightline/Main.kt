@@ -24,7 +24,7 @@ fun mainApp(scope: SpatialAppScope) =
             }
         }
 
-        // A 3D volume for the street model. The street is about 50 m by 27 m, so this is roughly 1:60.
+        // A 3D volume for the street model. The street is about 49 m by 27 m, so this is roughly 1:60.
         WindowContainer(
             id = STREET_VOLUME_ID,
             form = Form.Volumetric,
