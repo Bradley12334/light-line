@@ -34,6 +34,19 @@ wait_boot() {
   done
   return 1
 }
+# The PICO CLI 1.0.0's first emulator download can land in ~/.pico just before it moves its home
+# folder (PICO_HOME), so it then downloads a second copy. This removes the first copy, but only once
+# the copy in PICO_HOME is there and nothing uses the old one.
+tidy_old_emulator() {
+  local home old
+  home="${PICO_HOME:-$(node -e 'try{console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).picoHome||"")}catch(e){}' "$HOME/.pico/config.json")}"
+  old="$HOME/.pico/$EMU_LINE"
+  [ -n "$home" ] && [ "$home" != "$HOME/.pico" ] && [ -d "$home/$EMU_LINE/emulator" ] && [ -d "$old/emulator" ] || return 0
+  grep -qsF "$old/" "$HOME"/.pico/avd/*.ini "$HOME"/.pico/avd/*/config.ini && return 0
+  pgrep -f "$old/" >/dev/null 2>&1 && return 0
+  echo "Removing an unused first copy of the emulator at $old ($(du -sh "$old" 2>/dev/null | cut -f1)). The one in use is in $home/$EMU_LINE."
+  rm -rf "$old"
+}
 # How busy the Mac is: free memory, swap, and the apps using the most processor time
 mac_health() {
   echo "Mac memory free: $(memory_pressure 2>/dev/null | awk -F': ' '/free percentage/ {print $2}')"
@@ -130,7 +143,12 @@ avds=$(pico-cli emulator list --managed-only --format json 2>/dev/null | jget da
 if [ "${avds:-0}" -gt 0 ] 2>/dev/null; then
   echo "A PICO emulator already exists, so it is reused."
 else
-  pico-cli emulator create --version "$EMU_LINE" -y || fail "Could not create the emulator."
+  if ! pico-cli emulator create --version "$EMU_LINE" -y; then
+    # Seen on the first run on a Mac: the PICO CLI sets its home folder partway through and then
+    # can't find the emulator it has just saved. A second try uses the new home folder throughout.
+    echo "Trying once more. On its first run the PICO CLI can save the emulator before it picks its home folder."
+    pico-cli emulator create --version "$EMU_LINE" -y || fail "Could not create the emulator."
+  fi
 fi
 if [ "$(pico-cli emulator status --format json 2>/dev/null | jget data.adbOnline)" = "true" ]; then
   echo "The emulator is already running."
@@ -141,6 +159,7 @@ booted=""
 wait_boot && booted=1
 pico-cli emulator status --format json
 [ -n "$booted" ] || fail "The emulator did not finish starting within 10 minutes."
+tidy_old_emulator
 if [ -n "$QUALITY" ]; then
   echo "Setting the emulator's graphics quality to $QUALITY. It restarts the emulator if it needs to."
   pico-cli emulator config set quality "$QUALITY" --timeout 600 -y || fail "Could not set the graphics quality to $QUALITY."
