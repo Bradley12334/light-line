@@ -60,11 +60,11 @@ import lightline.demo.SceneBox
 import lightline.geometry.Prism
 import lightline.rules.Assessment
 
-/** The id of the street volume, used to declare it in [mainApp] and to open it from the checks window. */
-const val STREET_VOLUME_ID = "Street"
+/** The space left each side of the street, because its front edge looks wider than the panel from close up. */
+val STREET_SIDE_MARGIN = 28.dp
 
-/** How wide the street volume asks to be. The labels are sized against this. */
-val STREET_VOLUME_WIDTH = 712.dp
+/** How wide the street's view is when the window is its normal size. The labels are sized against this. */
+private val STREET_VIEW_WIDTH = 844.dp
 
 private const val TAG = "LightLineStreet"
 
@@ -72,7 +72,7 @@ private const val TAG = "LightLineStreet"
 private const val FILL = 0.9f
 
 /**
- * The demo street in 3D: two rows of box houses back to back, the road, next door's windows,
+ * The demo street in 3D, under the checks panel: two rows of box houses back to back, the road, next door's windows,
  * and the rear extension, which turns green or red with the checks.
  *
  * Pinch the extension or its white handle and pull to change the depth. Only movement along the garden counts.
@@ -91,12 +91,12 @@ fun StreetVolume(modifier: Modifier = Modifier) {
     val scene = remember { StreetScene() }
     val context = LocalContext.current
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
-    // The labels are sized as a share of the volume's width, so they stay in step with the street if it is resized.
-    // One unit is a dp when the volume is the size it asked for.
+    // The labels are sized as a share of the street's width, so they stay in step with the street if it is resized.
+    // One unit is a dp at the normal size.
     val unit = if (viewSize.width == 0) {
         1.dp
     } else {
-        with(LocalDensity.current) { viewSize.width.toDp() } / STREET_VOLUME_WIDTH.value
+        with(LocalDensity.current) { viewSize.width.toDp() } / STREET_VIEW_WIDTH.value
     }
 
     SpatialView(
@@ -164,7 +164,7 @@ fun StreetVolume(modifier: Modifier = Modifier) {
 /** The labels in the street, one over each check. North is left, so they run back to back, depth, light line. */
 private enum class StreetLabel(val x: Double, val y: Double, val words: (Assessment) -> CheckLabel) {
     /** Over next door's roof. */
-    LIGHT_LINE(-3.4, -6.5, CheckLabel.Companion::lightLine),
+    LIGHT_LINE(-3.4, -8.0, CheckLabel.Companion::lightLine),
 
     /** Over the 4 m frame, a little to the garden side so it clears the light line's label. */
     DEPTH(2.0, 5.5, CheckLabel.Companion::depth),
@@ -196,23 +196,16 @@ private fun CheckLabelPanel(label: StreetLabel, unit: Dp) {
     Column(
         modifier = Modifier
             .background(background, RoundedCornerShape(unit * 6))
-            .padding(horizontal = unit * 9, vertical = unit * 4),
+            .padding(horizontal = unit * 10, vertical = unit * 6),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         with(LocalDensity.current) {
             Text(
-                text = words.title,
+                text = words.text,
                 color = text,
-                fontSize = (unit * 19).toSp(),
-                lineHeight = (unit * 22).toSp(),
+                fontSize = (unit * 22).toSp(),
+                lineHeight = (unit * 27).toSp(),
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-            )
-            Text(
-                text = words.detail,
-                color = text,
-                fontSize = (unit * 17).toSp(),
-                lineHeight = (unit * 20).toSp(),
                 maxLines = 1,
             )
         }

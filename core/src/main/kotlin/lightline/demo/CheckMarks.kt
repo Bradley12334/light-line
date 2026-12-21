@@ -72,44 +72,35 @@ object CheckMarks {
 /** How a check came out. [FLAG] is the 4 m guide, which needs justifying but isn't a fail. */
 enum class CheckOutcome { PASS, FLAG, FAIL, NOT_TESTED }
 
-/** The words on one of the labels floating in the street. */
-data class CheckLabel(val title: String, val detail: String, val outcome: CheckOutcome) {
+/** The words on one of the labels floating in the street. Kept to one short line, as the panel has the detail. */
+data class CheckLabel(val text: String, val outcome: CheckOutcome) {
     companion object {
         fun lightLine(assessment: Assessment): CheckLabel {
             // The demo street has one habitable window. With more, the label shows the worst one.
             val result = assessment.lightLines.maxByOrNull { it.overshootMetres }
-                ?: return CheckLabel("Light line", "No window to test", CheckOutcome.NOT_TESTED)
-            val title = "${result.angleFromWallDegrees.toInt()}° light line"
+                ?: return CheckLabel("No window to test", CheckOutcome.NOT_TESTED)
+            val line = "${result.angleFromWallDegrees.toInt()}° line"
             return if (result.passes) {
-                CheckLabel(title, "Clear", CheckOutcome.PASS)
+                CheckLabel("$line clear", CheckOutcome.PASS)
             } else {
-                CheckLabel(title, "Crossed by ${metres("%.1f", result.overshootMetres)}", CheckOutcome.FAIL)
+                CheckLabel("$line crossed", CheckOutcome.FAIL)
             }
         }
 
-        fun depth(assessment: Assessment): CheckLabel {
-            val title = "${metres("%.1f", assessment.depth.depthMetres)} deep"
-            val guide = "${metres("%.0f", assessment.depth.guideMetres)} guide"
-            return if (assessment.depth.flagged) {
-                CheckLabel(title, "Over $guide", CheckOutcome.FLAG)
-            } else {
-                CheckLabel(title, "Within $guide", CheckOutcome.PASS)
-            }
-        }
+        fun depth(assessment: Assessment): CheckLabel = CheckLabel(
+            "${metres(assessment.depth.depthMetres)} deep",
+            if (assessment.depth.flagged) CheckOutcome.FLAG else CheckOutcome.PASS,
+        )
 
-        fun backToBack(assessment: Assessment): CheckLabel {
-            val distance = DemoStreet.HOUSE_BEHIND_METRES - assessment.depth.depthMetres
-            val title = "${metres("%.1f", distance)} apart"
-            val result = assessment.backToBack
-                ?: return CheckLabel(title, "No limit set", CheckOutcome.NOT_TESTED)
-            val minimum = "${metres("%.0f", result.minimumMetres)} minimum"
-            return if (result.passes) {
-                CheckLabel(title, "Meets $minimum", CheckOutcome.PASS)
-            } else {
-                CheckLabel(title, "Under $minimum", CheckOutcome.FAIL)
-            }
-        }
+        fun backToBack(assessment: Assessment): CheckLabel = CheckLabel(
+            "${metres(DemoStreet.HOUSE_BEHIND_METRES - assessment.depth.depthMetres)} apart",
+            when (assessment.backToBack?.passes) {
+                true -> CheckOutcome.PASS
+                false -> CheckOutcome.FAIL
+                null -> CheckOutcome.NOT_TESTED
+            },
+        )
 
-        private fun metres(pattern: String, value: Double) = String.format(Locale.UK, pattern, value) + " m"
+        private fun metres(value: Double) = String.format(Locale.UK, "%.1f m", value)
     }
 }
