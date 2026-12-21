@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import com.pico.spatial.core.ecs.AttachmentPanelComponent
 import com.pico.spatial.core.ecs.CollisionComponent
 import com.pico.spatial.core.ecs.Entity
@@ -45,8 +46,6 @@ import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.foundation.gesture.TargetEntity
 import com.pico.spatial.ui.foundation.gesture.detectSpatialDragGesture
-import com.pico.spatial.ui.platform.LengthUnit
-import com.pico.spatial.ui.platform.LocalPhysicalLengthConverter
 import kotlin.math.abs
 import lightline.demo.BoxKind
 import lightline.demo.CheckLabel
@@ -65,7 +64,7 @@ import lightline.rules.Assessment
 const val STREET_VOLUME_ID = "Street"
 
 /** How wide the street volume asks to be. The labels are sized against this. */
-const val STREET_VOLUME_WIDTH_METRES = 1.4f
+val STREET_VOLUME_WIDTH = 712.dp
 
 private const val TAG = "LightLineStreet"
 
@@ -92,13 +91,12 @@ fun StreetVolume(modifier: Modifier = Modifier) {
     val scene = remember { StreetScene() }
     val context = LocalContext.current
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
-    // PICO makes the volume bigger as it moves away, so the labels are sized as a share of its width. That keeps
-    // them in step with the street. One unit is a millimetre when the volume is the size it asked for.
-    val realMillimetre = LocalPhysicalLengthConverter.current.lengthToDp(0.001f, LengthUnit.Meters)
+    // The labels are sized as a share of the volume's width, so they stay in step with the street if it is resized.
+    // One unit is a dp when the volume is the size it asked for.
     val unit = if (viewSize.width == 0) {
-        realMillimetre
+        1.dp
     } else {
-        with(LocalDensity.current) { viewSize.width.toDp() } / (STREET_VOLUME_WIDTH_METRES * 1000)
+        with(LocalDensity.current) { viewSize.width.toDp() } / STREET_VOLUME_WIDTH.value
     }
 
     SpatialView(
@@ -166,13 +164,13 @@ fun StreetVolume(modifier: Modifier = Modifier) {
 /** The labels in the street, one over each check. North is left, so they run back to back, depth, light line. */
 private enum class StreetLabel(val x: Double, val y: Double, val words: (Assessment) -> CheckLabel) {
     /** Over next door's roof. */
-    LIGHT_LINE(-3.4, -5.0, CheckLabel.Companion::lightLine),
+    LIGHT_LINE(-3.4, -6.5, CheckLabel.Companion::lightLine),
 
     /** Over the 4 m frame, a little to the garden side so it clears the light line's label. */
-    DEPTH(2.0, 5.0, CheckLabel.Companion::depth),
+    DEPTH(2.0, 5.5, CheckLabel.Companion::depth),
 
     /** Over the garden, about halfway to the house behind. */
-    BACK_TO_BACK(2.0, 16.0, CheckLabel.Companion::backToBack),
+    BACK_TO_BACK(2.0, 17.8, CheckLabel.Companion::backToBack),
     ;
 
     /** The height of the label's bottom edge, clear of whatever is under it. */
@@ -197,24 +195,24 @@ private fun CheckLabelPanel(label: StreetLabel, unit: Dp) {
     }
     Column(
         modifier = Modifier
-            .background(background, RoundedCornerShape(unit * 8))
-            .padding(horizontal = unit * 14, vertical = unit * 8),
+            .background(background, RoundedCornerShape(unit * 6))
+            .padding(horizontal = unit * 9, vertical = unit * 4),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         with(LocalDensity.current) {
             Text(
                 text = words.title,
                 color = text,
-                fontSize = (unit * 28).toSp(),
-                lineHeight = (unit * 33).toSp(),
+                fontSize = (unit * 19).toSp(),
+                lineHeight = (unit * 22).toSp(),
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
             )
             Text(
                 text = words.detail,
                 color = text,
-                fontSize = (unit * 22).toSp(),
-                lineHeight = (unit * 26).toSp(),
+                fontSize = (unit * 17).toSp(),
+                lineHeight = (unit * 20).toSp(),
                 maxLines = 1,
             )
         }

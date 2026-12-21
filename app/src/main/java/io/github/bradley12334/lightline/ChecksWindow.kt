@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -39,7 +40,7 @@ private val FailRed = Color(0xFFC62828)
 /**
  * The checks panel. Pick single or two storey, drag the depth here or in the street, and every Reading check
  * reruns straight away.
- * It uses the fixed demo street, drawn in 3D in the street volume beside it.
+ * It uses the fixed demo street, drawn in 3D in the street volume under it.
  */
 @Composable
 fun ChecksWindow(modifier: Modifier = Modifier) {
@@ -51,8 +52,8 @@ fun ChecksWindow(modifier: Modifier = Modifier) {
     val shownDepth = StreetState.shownDepth
     val assessment = remember(shownDepth, storeys) { DemoStreet.assess(shownDepth, storeys) }
 
-    // Open the street volume beside this window. The tag means a second call reuses the open one.
-    // PICO works out "beside" when the volume opens, from the windows it knows about by then, so wait
+    // Open the street volume under this window. The tag means a second call reuses the open one.
+    // PICO works out "under" when the volume opens, from the windows it knows about by then, so wait
     // until this window has focus. After 3 seconds, open it anyway.
     val navigator = LocalSpatialNavigator.current
     val focused = LocalSpatialContainerStateManager.current.isFocused
@@ -61,24 +62,26 @@ fun ChecksWindow(modifier: Modifier = Modifier) {
         navigator.openWindowContainer(STREET_VOLUME_ID, tag = STREET_VOLUME_ID)
     }
 
+    // Kept short, so the street fits in view underneath without looking away from the checks.
     Column(
-        modifier = modifier.fillMaxSize().padding(40.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        modifier = modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(text = "Light Line", style = PicoTheme.typography.headlineLarge)
-        Text(
-            text = "Rear extension check on a demo street, using Reading's house extensions guide",
-            style = PicoTheme.typography.bodyMedium,
-        )
-
-        SegmentControl(modifier = Modifier.width(400.dp).height(48.dp)) {
-            listOf(1 to "Single storey", 2 to "Two storey").forEach { (count, label) ->
-                SegmentItem(
-                    title = { Text(text = label) },
-                    selected = storeys == count,
-                    modifier = Modifier.height(40.dp),
-                    onClick = { StreetState.storeys = count },
-                )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(text = "Light Line", style = PicoTheme.typography.titleLarge)
+            SegmentControl(modifier = Modifier.width(300.dp).height(48.dp)) {
+                listOf(1 to "Single storey", 2 to "Two storey").forEach { (count, label) ->
+                    SegmentItem(
+                        title = { Text(text = label) },
+                        selected = storeys == count,
+                        modifier = Modifier.height(40.dp),
+                        onClick = { StreetState.storeys = count },
+                    )
+                }
+            }
+            ResultBadge(passes = assessment.passes)
+            Button(onClick = { navigator.openWindowContainer(STREET_VOLUME_ID, tag = STREET_VOLUME_ID) }) {
+                Text(text = "Show the street")
             }
         }
 
@@ -86,37 +89,35 @@ fun ChecksWindow(modifier: Modifier = Modifier) {
             Text(
                 text = "Depth ${String.format(Locale.UK, "%.1f", shownDepth)} m",
                 style = PicoTheme.typography.titleMedium,
-                modifier = Modifier.width(180.dp),
+                modifier = Modifier.width(120.dp),
             )
             Slider(
                 value = depth,
                 onValueChange = { StreetState.depth = it },
-                modifier = Modifier.width(480.dp).height(32.dp),
+                modifier = Modifier.width(380.dp).height(32.dp),
                 valueRange = DemoStreet.MIN_DEPTH_METRES.toFloat()..DemoStreet.MAX_DEPTH_METRES.toFloat(),
                 sliderSpec = SliderDefaults.Small,
             )
+            Text(
+                text = "or pull the white handle in the street",
+                style = PicoTheme.typography.bodyMedium,
+                modifier = Modifier.padding(start = 20.dp),
+            )
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            ResultBadge(passes = assessment.passes)
-            Button(onClick = { navigator.openWindowContainer(STREET_VOLUME_ID, tag = STREET_VOLUME_ID) }) {
-                Text(text = "Show the street")
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            assessment.summaryLines().chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    pair.forEach { line ->
+                        Text(text = line, style = PicoTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
             }
         }
 
         Text(
-            text = "In the street, pinch the white handle and pull it to change the depth.",
-            style = PicoTheme.typography.bodyMedium,
-        )
-
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            assessment.summaryLines().forEach { line ->
-                Text(text = line, style = PicoTheme.typography.bodyLarge)
-            }
-        }
-
-        Text(
-            text = "Rules paraphrased from ${ReadingSpd.SOURCE}, paragraph 7.1.1. " +
+            text = "Paraphrased from ${ReadingSpd.SOURCE}, 7.1.1. " +
                 "A screening check, not a planning decision.",
             style = PicoTheme.typography.bodySmall,
         )
@@ -132,6 +133,7 @@ private fun ResultBadge(passes: Boolean) {
     ) {
         Text(
             text = if (passes) "Passes every check" else "Fails a check",
+            color = Color.White,
             style = PicoTheme.typography.titleMedium,
         )
     }

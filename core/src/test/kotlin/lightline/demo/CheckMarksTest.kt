@@ -65,12 +65,12 @@ class CheckMarksTest {
     fun `labels read plainly`() {
         val deep = DemoStreet.assess(5.4, 2)
         assertEquals(CheckLabel("45° light line", "Crossed by 2.0 m", CheckOutcome.FAIL), CheckLabel.lightLine(deep))
-        assertEquals(CheckLabel("5.4 m deep", "Over the 4 m guide", CheckOutcome.FLAG), CheckLabel.depth(deep))
-        assertEquals(CheckLabel("19.6 m back to back", "Under the 20 m minimum", CheckOutcome.FAIL), CheckLabel.backToBack(deep))
+        assertEquals(CheckLabel("5.4 m deep", "Over 4 m guide", CheckOutcome.FLAG), CheckLabel.depth(deep))
+        assertEquals(CheckLabel("19.6 m apart", "Under 20 m minimum", CheckOutcome.FAIL), CheckLabel.backToBack(deep))
 
         val single = DemoStreet.assess(3.0, 1)
         assertEquals(CheckLabel("60° light line", "Clear", CheckOutcome.PASS), CheckLabel.lightLine(single))
-        assertEquals(CheckLabel("3.0 m deep", "Within the 4 m guide", CheckOutcome.PASS), CheckLabel.depth(single))
-        assertEquals(CheckLabel("22.0 m back to back", "No single storey limit", CheckOutcome.NOT_TESTED), CheckLabel.backToBack(single))
+        assertEquals(CheckLabel("3.0 m deep", "Within 4 m guide", CheckOutcome.PASS), CheckLabel.depth(single))
+        assertEquals(CheckLabel("22.0 m apart", "No limit set", CheckOutcome.NOT_TESTED), CheckLabel.backToBack(single))
     }
 }

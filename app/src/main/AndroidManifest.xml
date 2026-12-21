@@ -26,10 +26,10 @@
             <meta-data
                 android:name="pico.spatial.windowcontainer.style"
                 android:value="1" />
-            <!-- Starting size in dp -->
+            <!-- Starting size in dp. Short, so the street fits in view underneath it. -->
             <meta-data
                 android:name="pico.spatial.windowcontainer.defaultsize"
-                android:value="1000x720" />
+                android:value="900x240" />
             <!-- 1: can't be made smaller than the content's minimum size -->
             <meta-data
                 android:name="pico.spatial.windowcontainer.resizetype"

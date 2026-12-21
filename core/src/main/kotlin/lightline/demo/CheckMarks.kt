@@ -89,7 +89,7 @@ data class CheckLabel(val title: String, val detail: String, val outcome: CheckO
 
         fun depth(assessment: Assessment): CheckLabel {
             val title = "${metres("%.1f", assessment.depth.depthMetres)} deep"
-            val guide = "the ${metres("%.0f", assessment.depth.guideMetres)} guide"
+            val guide = "${metres("%.0f", assessment.depth.guideMetres)} guide"
             return if (assessment.depth.flagged) {
                 CheckLabel(title, "Over $guide", CheckOutcome.FLAG)
             } else {
@@ -99,10 +99,10 @@ data class CheckLabel(val title: String, val detail: String, val outcome: CheckO
 
         fun backToBack(assessment: Assessment): CheckLabel {
             val distance = DemoStreet.HOUSE_BEHIND_METRES - assessment.depth.depthMetres
-            val title = "${metres("%.1f", distance)} back to back"
+            val title = "${metres("%.1f", distance)} apart"
             val result = assessment.backToBack
-                ?: return CheckLabel(title, "No single storey limit", CheckOutcome.NOT_TESTED)
-            val minimum = "the ${metres("%.0f", result.minimumMetres)} minimum"
+                ?: return CheckLabel(title, "No limit set", CheckOutcome.NOT_TESTED)
+            val minimum = "${metres("%.0f", result.minimumMetres)} minimum"
             return if (result.passes) {
                 CheckLabel(title, "Meets $minimum", CheckOutcome.PASS)
             } else {
