@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,8 +25,11 @@ import com.pico.spatial.ui.design.SegmentItem
 import com.pico.spatial.ui.design.Slider
 import com.pico.spatial.ui.design.SliderDefaults
 import com.pico.spatial.ui.design.Text
+import com.pico.spatial.ui.platform.LocalSpatialContainerStateManager
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import java.util.Locale
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import lightline.demo.DemoStreet
 import lightline.rules.ReadingSpd
 
@@ -47,8 +51,14 @@ fun ChecksWindow(modifier: Modifier = Modifier) {
     val assessment = remember(shownDepth, storeys) { DemoStreet.assess(shownDepth, storeys) }
 
     // Open the street volume beside this window. The tag means a second call reuses the open one.
+    // PICO works out "beside" when the volume opens, from the windows it knows about by then, so wait
+    // until this window has focus. After 3 seconds, open it anyway.
     val navigator = LocalSpatialNavigator.current
-    LaunchedEffect(Unit) { navigator.openWindowContainer(STREET_VOLUME_ID, tag = STREET_VOLUME_ID) }
+    val focused = LocalSpatialContainerStateManager.current.isFocused
+    LaunchedEffect(Unit) {
+        withTimeoutOrNull(3_000) { snapshotFlow { focused.value }.first { it } }
+        navigator.openWindowContainer(STREET_VOLUME_ID, tag = STREET_VOLUME_ID)
+    }
 
     Column(
         modifier = modifier.fillMaxSize().padding(40.dp),
