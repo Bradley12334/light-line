@@ -93,6 +93,7 @@ private class StreetScene {
         val box = MeshResource.createBox(Vector3(1f, 1f, 1f))
         unitBox = box
         val materials = HashMap<BoxKind, PhysicallyBasedMaterial>()
+        var alternateHouse: PhysicallyBasedMaterial? = null
 
         // An identity owner, then one root that carries the street's scale and position.
         val owner = Entity().apply { setName("street owner") }
@@ -100,7 +101,13 @@ private class StreetScene {
         owner.addChild(root)
 
         for (sceneBox in DemoStreetScene.fixedBoxes) {
-            val material = materials.getOrPut(sceneBox.kind) { material(colourFor(sceneBox.kind)) }
+            // Every other house is a shade darker, so the houses in a row don't merge into one block.
+            val alternate = sceneBox.kind == BoxKind.HOUSE && sceneBox.id.last().digitToIntOrNull()?.rem(2) == 0
+            val material = if (alternate) {
+                alternateHouse ?: material(ALTERNATE_HOUSE).also { alternateHouse = it }
+            } else {
+                materials.getOrPut(sceneBox.kind) { material(colourFor(sceneBox.kind)) }
+            }
             root.addChild(boxEntity(sceneBox, box, material))
         }
 
@@ -210,5 +217,6 @@ private class StreetScene {
     private companion object {
         val PASS = Color4(0.12f, 0.70f, 0.32f, 1f)
         val FAIL = Color4(0.85f, 0.18f, 0.16f, 1f)
+        val ALTERNATE_HOUSE = Color4(0.66f, 0.62f, 0.58f, 1f)
     }
 }
