@@ -9,22 +9,38 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
+import com.pico.spatial.core.ecs.CollisionComponent
 import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.ecs.HoverEffectComponent
+import com.pico.spatial.core.ecs.InteractableComponent
 import com.pico.spatial.core.ecs.ModelComponent
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.ecs.ViewCoordinateSpace
+import com.pico.spatial.core.ecs.resource.BlendingMode
+import com.pico.spatial.core.ecs.resource.MaterialCullingMode
+import com.pico.spatial.core.ecs.resource.MeshModel
 import com.pico.spatial.core.ecs.resource.MeshResource
 import com.pico.spatial.core.ecs.resource.PhysicallyBasedMaterial
+import com.pico.spatial.core.ecs.resource.PhysicsMaterialResource
+import com.pico.spatial.core.ecs.resource.ShapeResource
+import com.pico.spatial.core.ecs.resource.UnlitMaterial
 import com.pico.spatial.core.math.Color4
 import com.pico.spatial.core.math.Vector3
 import com.pico.spatial.ui.foundation.content.SpatialView
+import com.pico.spatial.ui.foundation.gesture.TargetEntity
+import com.pico.spatial.ui.foundation.gesture.detectSpatialDragGesture
 import kotlin.math.abs
 import lightline.demo.BoxKind
 import lightline.demo.DemoStreet
 import lightline.demo.DemoStreetScene
+import lightline.demo.DepthDrag
+import lightline.demo.LightWedge
 import lightline.demo.SceneBox
+import lightline.geometry.Prism
 
 /** The id of the street volume, used to declare it in [mainApp] and to open it from the checks window. */
 const val STREET_VOLUME_ID = "Street"
@@ -36,7 +52,11 @@ private const val FILL = 0.9f
 
 /**
  * The demo street in 3D: two rows of box houses back to back, the road, next door's windows,
- * and the rear extension, which grows with the depth slider and turns green or red with the checks.
+ * and the rear extension, which turns green or red with the checks.
+ *
+ * Pinch the extension or its white handle and pull to change the depth. Only movement along the garden counts.
+ * The light lines from next door's kitchen window are drawn as a wedge: 45 degrees for two storeys, 60 for one.
+ * The wedge is red while the extension reaches into it and green when it is clear.
  *
  * The plan (x east, y north) is turned so north points left: the gardens run left to right in front of you,
  * the home being extended is on the right, and next door is the nearest house.
@@ -44,13 +64,39 @@ private const val FILL = 0.9f
 @Composable
 fun StreetVolume(modifier: Modifier = Modifier) {
     val scene = remember { StreetScene() }
+    val context = LocalContext.current
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
 
     SpatialView(
-        modifier = modifier.fillMaxSize().onSizeChanged { viewSize = it },
+        modifier = modifier
+            .fillMaxSize()
+            .onSizeChanged { viewSize = it }
+            .pointerInput(context, scene) {
+                var drag: DepthDrag? = null
+                detectSpatialDragGesture(
+                    context,
+                    targetedToEntity = TargetEntity.any { scene.canDrag(it) },
+                    onDragStart = { _, _ ->
+                        drag = DepthDrag(StreetState.depth.toDouble())
+                        Log.i(TAG, "Drag started at ${StreetState.shownDepth} m")
+                    },
+                    onDragEnd = { Log.i(TAG, "Drag ended at ${StreetState.shownDepth} m") },
+                    onDragCancel = { Log.i(TAG, "Drag cancelled at ${StreetState.shownDepth} m") },
+                ) { event ->
+                    val moved = event.dragAmount
+                    val outward = scene.outwardMetres(Vector3(moved.x, moved.y, moved.z))
+                    drag?.let { StreetState.depth = it.moveBy(outward).toFloat() }
+                }
+            },
         initial = { content, _ ->
             scene.build()
             scene.owner?.let { content.addEntity(it) }
+            // Hand movement arrives in the view's pixels. Converting both ends of it gives metres in the volume.
+            scene.pixelsToMetres = { pixels ->
+                val from = content.convertPosition(Vector3.ZERO, ViewCoordinateSpace.Local, content.localSpatialCoordinateSpace)
+                val to = content.convertPosition(pixels, ViewCoordinateSpace.Local, content.localSpatialCoordinateSpace)
+                Vector3(to.x - from.x, to.y - from.y, to.z - from.z)
+            }
         },
         update = { content, _ ->
             // Reading these here makes Compose call update again whenever they change.
@@ -79,10 +125,14 @@ fun StreetVolume(modifier: Modifier = Modifier) {
 private class StreetScene {
     var owner: Entity? = null
     var fittedFor: IntSize? = null
+    var pixelsToMetres: ((Vector3) -> Vector3)? = null
 
     private var root: Entity? = null
     private var extension: Entity? = null
+    private var handle: Entity? = null
     private var extensionMaterial: PhysicallyBasedMaterial? = null
+    private var wedges: List<DrawnWedge> = emptyList()
+    private var scale = 0f
     private var shownExtension: Pair<Double, Int>? = null
     private var unitBox: MeshResource? = null
 
@@ -114,13 +164,27 @@ private class StreetScene {
         val start = DemoStreetScene.extension(StreetState.shownDepth, StreetState.storeys)
         val extensionMaterial = material(colourFor(BoxKind.EXTENSION))
         val extension = boxEntity(start, box, extensionMaterial)
+        makeDraggable(extension, Vector3(1f, 1f, 1f))
         root.addChild(extension)
+
+        val handle = boxEntity(DemoStreetScene.handle(StreetState.shownDepth), box, material(colourFor(BoxKind.HANDLE)))
+        // The handle is about 1 cm thick in the model, so its grab area is bigger than it looks.
+        makeDraggable(handle, Vector3(1.4f, 2.5f, 2.5f))
+        root.addChild(handle)
+
+        // One wedge per tested window for each height of extension. Only the ones that apply are shown.
+        wedges = STOREYS.flatMap { storeys ->
+            DemoStreet.assess(StreetState.shownDepth, storeys).lightLines.map { result ->
+                drawWedge(storeys, result.window.label, LightWedge(result)).also { root.addChild(it.entity) }
+            }
+        }
 
         this.owner = owner
         this.root = root
         this.extension = extension
+        this.handle = handle
         this.extensionMaterial = extensionMaterial
-        Log.i(TAG, "Street built: ${DemoStreetScene.fixedBoxes.size + 1} boxes")
+        Log.i(TAG, "Street built: ${DemoStreetScene.fixedBoxes.size + 2} boxes, ${wedges.size} light wedges")
     }
 
     /** Scales and centres the street to fill the view, whose half sizes are given in metres. */
@@ -136,6 +200,7 @@ private class StreetScene {
             planLength = (2 * halfWidth * FILL).toDouble(),
             height = (2 * height * FILL).toDouble(),
         ).toFloat()
+        this.scale = scale
         root.transform().apply {
             scaleVector = Vector3(scale, scale, scale)
             // Sit the ground on the bottom of the view.
@@ -144,7 +209,20 @@ private class StreetScene {
         Log.i(TAG, "Street fitted: view half sizes $halfWidth x $halfHeight x $halfDepth m, scale 1:${(1 / scale).toInt()}")
     }
 
-    /** Sizes the extension and colours it green when every check passes, red when one fails. */
+    /** True for the parts you can pinch and pull. */
+    fun canDrag(entity: Entity): Boolean = entity.id == extension?.id || entity.id == handle?.id
+
+    /** How many real metres a hand movement goes out from the rear wall. Movement any other way is ignored. */
+    fun outwardMetres(pixels: Vector3): Double {
+        val moved = pixelsToMetres?.invoke(pixels) ?: return 0.0
+        // Out from the rear wall is north, which points left (-X).
+        return if (scale > 0f) (-moved.x / scale).toDouble() else 0.0
+    }
+
+    /**
+     * Sizes the extension and colours it green when every check passes, red when one fails.
+     * Each wedge gets the result of its own window's light line, so it can be green while another check fails.
+     */
     fun showExtension(depth: Double, storeys: Int) {
         if (shownExtension == depth to storeys) return
         val extension = extension ?: return
@@ -153,8 +231,15 @@ private class StreetScene {
             position = positionOf(box)
             scaleVector = sizeOf(box)
         }
-        val passes = DemoStreet.assess(depth, storeys).passes
-        extensionMaterial?.let { paint(it, if (passes) PASS else FAIL) }
+        handle?.transform()?.position = positionOf(DemoStreetScene.handle(depth))
+
+        val assessment = DemoStreet.assess(depth, storeys)
+        extensionMaterial?.let { paint(it, if (assessment.passes) PASS else FAIL) }
+        wedges.forEach { wedge ->
+            val result = assessment.lightLines.firstOrNull { wedge.storeys == storeys && it.window.label == wedge.window }
+            wedge.entity.enabled = result != null
+            if (result != null) wedge.materials.forEach { it.setBaseColor(if (result.passes) PASS_LIGHT else FAIL_LIGHT) }
+        }
         shownExtension = depth to storeys
     }
 
@@ -163,7 +248,11 @@ private class StreetScene {
         owner = null
         root = null
         extension = null
+        handle = null
         extensionMaterial = null
+        wedges = emptyList()
+        pixelsToMetres = null
+        scale = 0f
         shownExtension = null
         fittedFor = null
         unitBox = null
@@ -183,13 +272,56 @@ private class StreetScene {
             })
         }
 
+    /** Lets the hand pinch this entity. The grab area is a box in the entity's own units, so it scales with it. */
+    private fun makeDraggable(entity: Entity, grabSize: Vector3) {
+        entity.components.set(CollisionComponent(listOf(ShapeResource.createBox(grabSize)), PhysicsMaterialResource()))
+        entity.components.set(InteractableComponent())
+        entity.components.set(HoverEffectComponent())
+    }
+
+    private class DrawnWedge(val storeys: Int, val window: String, val entity: Entity, val materials: List<UnlitMaterial>)
+
+    private fun drawWedge(storeys: Int, window: String, wedge: LightWedge): DrawnWedge {
+        val beam = lightMaterial(opacity = 1f)
+        val glow = lightMaterial(opacity = 0.22f)
+        val name = "wedge $storeys storey $window"
+        val entity = Entity().apply { setName(name) }
+        fun add(prism: Prism, part: String, material: UnlitMaterial) = entity.addChild(
+            Entity().apply {
+                setName("$name $part")
+                components.set(ModelComponent(meshOf(prism, "$name $part"), material))
+            },
+        )
+        add(wedge.floor, "floor", glow)
+        wedge.sheets.forEachIndexed { i, sheet -> add(sheet, "sheet $i", glow) }
+        wedge.beams.forEachIndexed { i, line -> add(line, "line $i", beam) }
+        return DrawnWedge(storeys, window, entity, listOf(beam, glow))
+    }
+
+    /** A material that shines its own colour whatever the room lighting, see through when [opacity] is under 1. */
+    private fun lightMaterial(opacity: Float): UnlitMaterial =
+        UnlitMaterial.create(if (opacity < 1f) BlendingMode.TRANSPARENT else BlendingMode.OPAQUE).apply {
+            setCullingMode(MaterialCullingMode.NONE)
+            if (opacity < 1f) {
+                setOpacity(opacity)
+                setDepthWrite(false)
+            }
+        }
+
+    private fun meshOf(prism: Prism, name: String): MeshResource = MeshResource.createWithMeshModel(
+        MeshModel(positions = prism.points.map { place(it.x, it.y, it.height) }, triangleIndices = prism.triangles),
+        name = name,
+    )
+
     // Plan to 3D: north points left (-X), up is +Y, and east points away from you (-Z).
     // That is a turn, not a mirror, so the street keeps its real layout.
-    private fun positionOf(box: SceneBox) = Vector3(
-        -(box.centreY - bounds.centreY).toFloat(),
-        box.centreHeight.toFloat(),
-        -(box.centreX - bounds.centreX).toFloat(),
+    private fun place(x: Double, y: Double, height: Double) = Vector3(
+        -(y - bounds.centreY).toFloat(),
+        height.toFloat(),
+        -(x - bounds.centreX).toFloat(),
     )
+
+    private fun positionOf(box: SceneBox) = place(box.centreX, box.centreY, box.centreHeight)
 
     private fun sizeOf(box: SceneBox) = Vector3(box.length.toFloat(), box.height.toFloat(), box.width.toFloat())
 
@@ -212,9 +344,15 @@ private class StreetScene {
         BoxKind.HABITABLE_WINDOW -> Color4(1.00f, 0.85f, 0.30f, 1f)
         BoxKind.OTHER_WINDOW -> Color4(0.45f, 0.55f, 0.65f, 1f)
         BoxKind.EXTENSION -> FAIL
+        BoxKind.HANDLE -> Color4(0.95f, 0.95f, 0.95f, 1f)
     }
 
     private companion object {
+        /** The heights of extension the checks window offers. */
+        val STOREYS = listOf(1, 2)
+
+        val PASS_LIGHT = Color4(0.20f, 1.00f, 0.45f, 1f)
+        val FAIL_LIGHT = Color4(1.00f, 0.22f, 0.18f, 1f)
         val PASS = Color4(0.12f, 0.70f, 0.32f, 1f)
         val FAIL = Color4(0.85f, 0.18f, 0.16f, 1f)
         val ALTERNATE_HOUSE = Color4(0.66f, 0.62f, 0.58f, 1f)

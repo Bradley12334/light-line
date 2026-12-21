@@ -4,7 +4,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** What a box in the street model stands for. The headset app picks its colour from this. */
-enum class BoxKind { GROUND, ROAD, HOUSE, HOME_BEING_EXTENDED, HABITABLE_WINDOW, OTHER_WINDOW, EXTENSION }
+enum class BoxKind { GROUND, ROAD, HOUSE, HOME_BEING_EXTENDED, HABITABLE_WINDOW, OTHER_WINDOW, EXTENSION, HANDLE }
 
 /**
  * One box in the street model, on the same plan as [DemoStreet]: x runs east, y runs north, in metres.
@@ -54,6 +54,10 @@ object DemoStreetScene {
     private const val WINDOW_HEIGHT = 1.2
     private const val WINDOW_DEPTH = 0.15
     private const val MARGIN = 1.0
+    private const val HANDLE_WIDTH = 2.4
+    private const val HANDLE_LENGTH = 0.8
+    private const val HANDLE_BOTTOM = 1.1
+    private const val HANDLE_TOP = 1.9
 
     /** West edge of the row. The home being extended starts at x = 0, two houses in. */
     private val rowWest = -2 * HOUSE_WIDTH_METRES
@@ -118,6 +122,16 @@ object DemoStreetScene {
             "extension", BoxKind.EXTENSION,
             0.0, DemoStreet.EXTENSION_WIDTH_METRES, 0.0, depthMetres,
             0.0, storeys * STOREY_HEIGHT_METRES,
+        )
+    }
+
+    /** The bar you pinch and pull, on the garden end of the extension. It isn't part of the building. */
+    fun handle(depthMetres: Double): SceneBox {
+        val centre = DemoStreet.EXTENSION_WIDTH_METRES / 2
+        return SceneBox(
+            "handle", BoxKind.HANDLE,
+            centre - HANDLE_WIDTH / 2, centre + HANDLE_WIDTH / 2, depthMetres, depthMetres + HANDLE_LENGTH,
+            HANDLE_BOTTOM, HANDLE_TOP,
         )
     }
 
