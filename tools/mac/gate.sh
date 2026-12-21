@@ -2,7 +2,8 @@
 # The emulator gate: installs the PICO CLI, starts a PICO emulator, builds Light Line and opens it.
 # Run it with:  curl -fsSL https://raw.githubusercontent.com/Bradley12334/light-line/main/tools/mac/gate.sh | bash
 # To try a branch before it is merged, put its name at the end:  ... | bash -s some-branch
-# Needs Android Studio installed and opened once (it brings the Android SDK).
+# Needs Android Studio installed and opened once (it brings the Android SDK). It looks for it in
+# /Applications, ~/Applications and through Spotlight.
 # Safe to run again: it reuses the emulator, the tools and the app if they are already there.
 # Everything goes into your home folder and no password is needed. It adds one PATH line to
 # ~/.zprofile so pico-cli works in new Terminal windows. A full log is saved to ~/light-line-gate.log
@@ -16,8 +17,7 @@ exec > >(tee "$LOG") 2>&1
 
 BRANCH="${1:-main}"
 TOOLS="$HOME/.pico-tools"
-STUDIO="/Applications/Android Studio.app"
-SDK="$HOME/Library/Android/sdk"
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 WORK="$HOME/light-line-gate"
 EMU_LINE="6.3"   # matches Spatial SDK 6.3.4 in the app
 PKG="io.github.bradley12334.lightline"
@@ -28,6 +28,14 @@ fail() { printf '\n\033[31mSTOPPED: %s\033[0m\nSend Claude the file %s\n' "$1" "
 java_major() { "$1/bin/java" -version 2>&1 | awk -F'"' '/version/ {split($2,v,"."); print (v[1]=="1") ? v[2] : v[1]; exit}'; }
 # The project's Gradle (8.10.2) runs on Java 17 to 23. Newer Android Studio ships a newer Java.
 gradle_ok() { [ -x "$1/bin/java" ] || return 1; local m; m=$(java_major "$1"); [ -n "$m" ] && [ "$m" -ge 17 ] 2>/dev/null && [ "$m" -le 23 ]; }
+# Finds Android Studio in Applications, your own Applications folder, or anywhere Spotlight knows
+find_studio() {
+  local p
+  for p in "/Applications/Android Studio.app" "$HOME/Applications/Android Studio.app" /Applications/Android\ Studio*.app "$HOME"/Applications/Android\ Studio*.app; do
+    [ -d "$p/Contents" ] && { echo "$p"; return 0; }
+  done
+  mdfind "kMDItemCFBundleIdentifier == 'com.google.android.studio*'" 2>/dev/null | grep -v '^/Volumes/' | grep '\.app$' | head -1
+}
 # Reads one field (like data.adbOnline) from pico-cli's JSON output
 jget() { node -e '
 let s=require("fs").readFileSync(0,"utf8"),o=null;
@@ -38,11 +46,26 @@ console.log(v===undefined||v===null?"":typeof v==="object"?JSON.stringify(v):v)'
 echo "Light Line emulator gate, $(date), branch $BRANCH"
 
 step "1 of 6  Checking Android Studio and Java"
-[ -d "$STUDIO" ] || fail "Android Studio is not in Applications. Install it first (guide step 2)."
-[ -d "$SDK" ] || fail "No Android SDK yet. Open Android Studio once and finish its Setup Wizard."
+STUDIO=$(find_studio)
+if [ -n "$STUDIO" ]; then
+  echo "Android Studio: $STUDIO"
+else
+  echo "Android Studio was not found. Places checked: /Applications, ~/Applications and Spotlight."
+  ls -d /Applications/*ndroid* "$HOME"/Applications/*ndroid* /Volumes/*ndroid* 2>/dev/null
+  dmg=$(mdfind "kMDItemCFBundleIdentifier == 'com.google.android.studio*'" 2>/dev/null | grep '^/Volumes/' | head -1)
+  [ -n "$dmg" ] && fail "Android Studio is still on its installer disk ($dmg). Drag it into Applications, open it once and finish its Setup Wizard, then run this again."
+fi
+if [ ! -d "$SDK" ]; then
+  [ -n "$STUDIO" ] && fail "No Android SDK at $SDK yet. Open Android Studio once and finish its Setup Wizard (choose Standard), then run this again."
+  fail "Android Studio isn't installed yet (no app and no Android SDK). Do guide step 2, open it once and finish its Setup Wizard, then run this again."
+fi
+echo "Android SDK: $SDK"
 export ANDROID_HOME="$SDK"
-JBR="$STUDIO/Contents/jbr/Contents/Home"
-echo "Android Studio's Java: $(java_major "$JBR")"
+JBR=""
+if [ -n "$STUDIO" ]; then
+  JBR="$STUDIO/Contents/jbr/Contents/Home"
+  echo "Android Studio's Java: $(java_major "$JBR")"
+fi
 GRADLE_JAVA=""
 for h in "$JBR" "$(/usr/libexec/java_home -v 21 2>/dev/null)" "$(/usr/libexec/java_home -v 17 2>/dev/null)" "$TOOLS/jdk21/Contents/Home"; do
   [ -n "$h" ] && gradle_ok "$h" && { GRADLE_JAVA="$h"; break; }
@@ -51,7 +74,7 @@ if [ -n "$GRADLE_JAVA" ]; then
   echo "Java for the build: $GRADLE_JAVA (Java $(java_major "$GRADLE_JAVA"))"
   export JAVA_HOME="$GRADLE_JAVA"
 else
-  echo "Android Studio's Java is too new for this project's Gradle, so step 5 will use a Java 21."
+  echo "No Java 17 to 23 found yet (Android Studio's own may be too new), so step 5 will use a Java 21."
 fi
 
 step "2 of 6  Checking Node (the PICO CLI needs Node 20 or later)"
