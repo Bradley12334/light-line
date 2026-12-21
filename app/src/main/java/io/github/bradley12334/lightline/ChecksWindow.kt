@@ -37,7 +37,8 @@ private val PassGreen = Color(0xFF1E8E4E)
 private val FailRed = Color(0xFFC62828)
 
 /**
- * The checks panel. Pick single or two storey, drag the depth, and every Reading check reruns straight away.
+ * The checks panel. Pick single or two storey, drag the depth here or in the street, and every Reading check
+ * reruns straight away.
  * It uses the fixed demo street, drawn in 3D in the street volume beside it.
  */
 @Composable
@@ -102,6 +103,11 @@ fun ChecksWindow(modifier: Modifier = Modifier) {
                 Text(text = "Show the street")
             }
         }
+
+        Text(
+            text = "In the street, pinch the white handle and pull it to change the depth.",
+            style = PicoTheme.typography.bodyMedium,
+        )
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             assessment.summaryLines().forEach { line ->
