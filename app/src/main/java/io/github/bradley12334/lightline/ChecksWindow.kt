@@ -11,23 +11,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.SegmentControl
 import com.pico.spatial.ui.design.SegmentItem
 import com.pico.spatial.ui.design.Slider
 import com.pico.spatial.ui.design.SliderDefaults
 import com.pico.spatial.ui.design.Text
+import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import java.util.Locale
-import kotlin.math.roundToInt
 import lightline.demo.DemoStreet
 import lightline.rules.ReadingSpd
 
@@ -36,16 +34,21 @@ private val FailRed = Color(0xFFC62828)
 
 /**
  * The checks panel. Pick single or two storey, drag the depth, and every Reading check reruns straight away.
- * It uses the fixed demo street until the 3D street volume is in.
+ * It uses the fixed demo street, drawn in 3D in the street volume beside it.
  */
 @Composable
 fun ChecksWindow(modifier: Modifier = Modifier) {
-    var storeys by remember { mutableIntStateOf(2) }
-    var depth by remember { mutableFloatStateOf(DemoStreet.START_DEPTH_METRES.toFloat()) }
+    // The proposal is shared with the street volume, so the 3D extension follows the slider.
+    val storeys = StreetState.storeys
+    val depth = StreetState.depth
     // The handle glides freely. The label and the checks use the depth rounded to 0.1 m,
     // so the checks only rerun when that rounded figure changes.
-    val shownDepth = (depth * 10f).roundToInt() / 10.0
+    val shownDepth = StreetState.shownDepth
     val assessment = remember(shownDepth, storeys) { DemoStreet.assess(shownDepth, storeys) }
+
+    // Open the street volume beside this window. The tag means a second call reuses the open one.
+    val navigator = LocalSpatialNavigator.current
+    LaunchedEffect(Unit) { navigator.openWindowContainer(STREET_VOLUME_ID, tag = STREET_VOLUME_ID) }
 
     Column(
         modifier = modifier.fillMaxSize().padding(40.dp),
@@ -63,7 +66,7 @@ fun ChecksWindow(modifier: Modifier = Modifier) {
                     title = { Text(text = label) },
                     selected = storeys == count,
                     modifier = Modifier.height(40.dp),
-                    onClick = { storeys = count },
+                    onClick = { StreetState.storeys = count },
                 )
             }
         }
@@ -76,14 +79,19 @@ fun ChecksWindow(modifier: Modifier = Modifier) {
             )
             Slider(
                 value = depth,
-                onValueChange = { depth = it },
+                onValueChange = { StreetState.depth = it },
                 modifier = Modifier.width(480.dp).height(32.dp),
                 valueRange = DemoStreet.MIN_DEPTH_METRES.toFloat()..DemoStreet.MAX_DEPTH_METRES.toFloat(),
                 sliderSpec = SliderDefaults.Small,
             )
         }
 
-        ResultBadge(passes = assessment.passes)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            ResultBadge(passes = assessment.passes)
+            Button(onClick = { navigator.openWindowContainer(STREET_VOLUME_ID, tag = STREET_VOLUME_ID) }) {
+                Text(text = "Show the street")
+            }
+        }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             assessment.summaryLines().forEach { line ->

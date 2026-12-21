@@ -7,7 +7,7 @@ It starts with one council: Reading Borough Council's Design Guide to House Exte
 ## What's here so far
 
 * `core` is the rules engine. It is plain Kotlin with no Android or XR code, so it can be tested on any computer.
-* `app` is the PICO app, built with the PICO Spatial SDK 6.3.4 for PICO OS 6. Right now it opens one window, the checks panel. Pick single or two storey, drag the depth, and every check reruns straight away on a demo street. The 3D street and the light lines come next.
+* `app` is the PICO app, built with the PICO Spatial SDK 6.3.4 for PICO OS 6. It opens two windows: the checks panel, and a 3D volume beside it with the demo street as box houses. Pick single or two storey, drag the depth, and every check reruns straight away while the extension in the street grows and turns green or red. The light lines come next.
 
 The rules engine checks a proposed rear extension against these tests from paragraph 7.1.1 of the guide (paraphrased, not quoted):
 
@@ -44,7 +44,7 @@ The build setup follows PICO's official Spatial SDK samples (Apache License 2.0)
 
 ## Status
 
-Started on 18 December 2026. Done: the rules engine and the first headset window. Next: the street model in a 3D volume, the extension you can drag, and the lines drawn in the space.
+Started on 18 December 2026. Done: the rules engine, the checks window, and the street of box houses in a 3D volume. Next: dragging the extension in the street, and the lines drawn in the space.
 
 ## Licence
 
