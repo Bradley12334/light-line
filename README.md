@@ -38,6 +38,8 @@ On a Mac there are two scripts in `tools/mac`. `check.sh` reports whether the Ma
     curl -fsSL https://raw.githubusercontent.com/Bradley12334/light-line/main/tools/mac/check.sh | bash
     curl -fsSL https://raw.githubusercontent.com/Bradley12334/light-line/main/tools/mac/gate.sh | bash
 
+To set the emulator's graphics quality at the same time, add a branch and `low`, `medium` or `high` after `bash`, for example `bash -s main low`. Low is the lightest to run.
+
 The build setup follows PICO's official Spatial SDK samples (Apache License 2.0).
 
 ## Status
