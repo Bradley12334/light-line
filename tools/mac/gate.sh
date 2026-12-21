@@ -2,6 +2,7 @@
 # The emulator gate: installs the PICO CLI, starts a PICO emulator, builds Light Line and opens it.
 # Run it with:  curl -fsSL https://raw.githubusercontent.com/Bradley12334/light-line/main/tools/mac/gate.sh | bash
 # To try a branch before it is merged, put its name at the end:  ... | bash -s some-branch
+# To change the emulator's graphics quality (low, medium or high), add it after the branch:  ... | bash -s main low
 # Needs Android Studio installed and opened once (it brings the Android SDK). It looks for it in
 # /Applications, ~/Applications and through Spotlight.
 # Safe to run again: it reuses the emulator, the tools and the app if they are already there.
@@ -16,6 +17,7 @@ LOG="$HOME/light-line-gate.log"
 exec > >(tee "$LOG") 2>&1
 
 BRANCH="${1:-main}"
+QUALITY="${2:-}"   # optional: low, medium or high (PICO's emulator graphics quality)
 TOOLS="$HOME/.pico-tools"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 WORK="$HOME/light-line-gate"
@@ -23,6 +25,22 @@ EMU_LINE="6.3"   # matches Spatial SDK 6.3.4 in the app
 PKG="io.github.bradley12334.lightline"
 
 step() { printf '\n\033[1m== %s\033[0m\n' "$1"; }
+# Waits up to 10 minutes for the emulator to finish booting
+wait_boot() {
+  local _
+  for _ in $(seq 1 120); do
+    [ "$(pico-cli shell getprop sys.boot_completed 2>/dev/null | tr -d '[:space:]')" = "1" ] && return 0
+    sleep 5
+  done
+  return 1
+}
+# How busy the Mac is: free memory, swap, and the apps using the most processor time
+mac_health() {
+  echo "Mac memory free: $(memory_pressure 2>/dev/null | awk -F': ' '/free percentage/ {print $2}')"
+  echo "Swap: $(sysctl -n vm.swapusage 2>/dev/null)"
+  echo "Busiest apps right now:"
+  top -l 2 -s 2 -n 6 -o cpu -stats command,cpu,mem 2>/dev/null | tail -n 7
+}
 fail() { printf '\n\033[31mSTOPPED: %s\033[0m\nSend Claude the file %s\n' "$1" "$LOG"; exit 1; }
 # Java major version of a JDK folder, e.g. 21
 java_major() { "$1/bin/java" -version 2>&1 | awk -F'"' '/version/ {split($2,v,"."); print (v[1]=="1") ? v[2] : v[1]; exit}'; }
@@ -43,7 +61,8 @@ try{o=JSON.parse(s)}catch(e){const L=s.split("\n");for(let i=L.length-1;i>=0&&!o
 let v=o;for(const k of process.argv[1].split("."))v=v==null?undefined:v[k];
 console.log(v===undefined||v===null?"":typeof v==="object"?JSON.stringify(v):v)' "$1"; }
 
-echo "Light Line emulator gate, $(date), branch $BRANCH"
+echo "Light Line emulator gate, $(date), branch $BRANCH${QUALITY:+, graphics $QUALITY}"
+case "$QUALITY" in ""|low|medium|high) ;; *) fail "Graphics quality must be low, medium or high, not $QUALITY." ;; esac
 
 step "1 of 6  Checking Android Studio and Java"
 STUDIO=$(find_studio)
@@ -119,12 +138,16 @@ else
   pico-cli emulator start --version "$EMU_LINE" --format json -y || fail "The emulator did not start."
 fi
 booted=""
-for _ in $(seq 1 120); do
-  [ "$(pico-cli shell getprop sys.boot_completed 2>/dev/null | tr -d '[:space:]')" = "1" ] && { booted=1; break; }
-  sleep 5
-done
+wait_boot && booted=1
 pico-cli emulator status --format json
 [ -n "$booted" ] || fail "The emulator did not finish starting within 10 minutes."
+if [ -n "$QUALITY" ]; then
+  echo "Setting the emulator's graphics quality to $QUALITY. It restarts the emulator if it needs to."
+  pico-cli emulator config set quality "$QUALITY" --timeout 600 -y || fail "Could not set the graphics quality to $QUALITY."
+  wait_boot || fail "The emulator did not finish restarting within 10 minutes."
+fi
+echo "Graphics quality:"
+pico-cli emulator config get quality
 
 step "5 of 6  Building Light Line ($BRANCH)"
 if [ -z "$GRADLE_JAVA" ]; then
@@ -166,6 +189,8 @@ pico-cli app logcat --package "$PKG" --lines 100 --level W
 echo "Crash log, if anything crashed:"
 pico-cli app logcat --buffer crash --lines 60
 
+echo
+mac_health
 printf '\n\033[32mDone. Look at the emulator window: you should see the Light Line checks panel.\033[0m\n'
 echo "Tell Claude what you see, and send the file $LOG"
 }
