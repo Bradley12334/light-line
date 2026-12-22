@@ -1,5 +1,8 @@
 package lightline.demo
 
+import lightline.rules.CouncilGuides
+import lightline.rules.CouncilGuides.reading
+import lightline.rules.CouncilGuides.sefton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -46,44 +49,61 @@ class NextDoorViewTest {
     @Test
     fun `the extension's garden corner is in view at every depth that crosses the 45 degree line`() {
         for (tenths in 27..60) {
-            assertTrue(visible(0.0, tenths / 10.0, 1.6), "hidden at ${tenths / 10.0} m")
+            assertTrue(visible(DemoStreet.EXTENSION_WEST_METRES, tenths / 10.0, 1.6), "hidden at ${tenths / 10.0} m")
         }
     }
 
     @Test
-    fun `the start of the crossing part is in view whenever the light line is crossed`() {
-        for (storeys in 1..2) for (tenths in 10..60) {
+    fun `the crossing part is in view, apart from what the window frame hides`() {
+        for (guide in CouncilGuides.all) for (storeys in 1..2) for (tenths in 10..60) {
             val depth = tenths / 10.0
-            val crossing = NextDoorView.crossing(DemoStreet.assess(depth, storeys)) ?: continue
-            assertTrue(visible(0.0, depth - crossing.out, 1.6), "$storeys storeys, $depth m")
+            val crossing = NextDoorView.crossing(DemoStreet.assess(guide, depth, storeys)) ?: continue
+            // Sefton's line starts at the window's edge, so the crossing begins just behind the window frame. What
+            // sticks out past the frame's edge, 2.7 m up the garden, is still in view.
+            val start = maxOf(depth - crossing.endLength - crossing.out, 2.7)
+            if (start > depth) continue
+            assertTrue(visible(DemoStreet.EXTENSION_WEST_METRES, start, 1.6), "${guide.name}, $storeys storeys, $depth m")
         }
     }
 
     @Test
     fun `walls hide what the window doesn't show`() {
-        assertTrue(!visible(0.0, 0.5, 1.6))
+        assertTrue(!visible(DemoStreet.EXTENSION_WEST_METRES, 0.5, 1.6))
         assertTrue(!visible(eye.x, 1.0, 0.0))
     }
 
     @Test
     fun `the red part is there exactly when the light line check fails`() {
-        for (storeys in 1..2) for (tenths in 10..60) {
-            val assessment = DemoStreet.assess(tenths / 10.0, storeys)
-            assertEquals(!assessment.lightLines.single().passes, NextDoorView.crossing(assessment) != null)
+        for (guide in CouncilGuides.all) for (storeys in 1..2) for (tenths in 10..60) {
+            val assessment = DemoStreet.assess(guide, tenths / 10.0, storeys)
+            assertEquals(!assessment.lightLines.single().line.passes, NextDoorView.crossing(assessment) != null)
         }
     }
 
     @Test
     fun `the red part runs from the light line to the garden corner`() {
-        assertNull(NextDoorView.crossing(DemoStreet.assess(3.4, 2)))
-        val two = assertNotNull(NextDoorView.crossing(DemoStreet.assess(4.6, 2)))
+        assertNull(NextDoorView.crossing(DemoStreet.assess(reading, 3.4, 2)))
+        val two = assertNotNull(NextDoorView.crossing(DemoStreet.assess(reading, 4.6, 2)))
         assertEquals(1.2, two.out, 1e-9)
         assertEquals(1.2, two.across, 1e-9)
         assertEquals(6.0, two.height)
-        val one = assertNotNull(NextDoorView.crossing(DemoStreet.assess(6.0, 1)))
+        val one = assertNotNull(NextDoorView.crossing(DemoStreet.assess(reading, 6.0, 1)))
         // Its slanted side lies on the 60 degree line from the window.
         assertEquals(Math.sqrt(3.0), one.out / one.across, 1e-9)
         assertEquals(3.0, one.height)
+    }
+
+    @Test
+    fun `when the line crosses the whole extension the garden end is drawn as well`() {
+        // Sefton's line starts at the window's edge, 2.5 m from the extension, so at 6 m it is 3.5 m past
+        val past = assertNotNull(NextDoorView.crossing(DemoStreet.assess(sefton, 6.0, 2)))
+        assertEquals(DemoStreet.EXTENSION_WIDTH_METRES, past.across, 1e-9)
+        assertEquals(3.0, past.out, 1e-9)
+        assertEquals(0.5, past.endLength, 1e-9)
+        val end = assertNotNull(past.end(6.0))
+        assertEquals(past.corner(6.0).y, end.minY, 1e-9)
+        assertTrue(end.minX < DemoStreet.EXTENSION_WEST_METRES && end.maxX > DemoStreet.EXTENSION_EAST_METRES)
+        assertNull(assertNotNull(NextDoorView.crossing(DemoStreet.assess(sefton, 5.0, 2))).end(5.0))
     }
 
     @Test

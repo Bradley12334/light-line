@@ -65,7 +65,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import lightline.demo.BoxKind
 import lightline.demo.CheckLabel
-import lightline.demo.CheckOutcome
 import lightline.demo.DemoStreet
 import lightline.demo.DemoStreetScene
 import lightline.demo.LightWedge
@@ -73,6 +72,9 @@ import lightline.demo.NextDoorView
 import lightline.demo.OpeningPose
 import lightline.demo.SceneBox
 import lightline.geometry.Prism
+import lightline.rules.CheckOutcome
+import lightline.rules.CouncilGuide
+import lightline.rules.CouncilGuides
 
 const val NEXT_DOOR_STAGE_ID = "NextDoor"
 
@@ -164,7 +166,7 @@ private const val START_TURN_DEGREES = 15f
  * Standing at next door's kitchen window at life size.
  *
  * The extension is through the window on the right, and changes as you move the slider. The part past the light line
- * is red. The panel floats just outside the glass on the left, clear of the extension.
+ * is red, or amber where the council on the dial leaves room for a good reason. The panel floats just outside the glass on the left, clear of the extension.
  */
 @Composable
 fun NextDoorStage() {
@@ -217,14 +219,14 @@ fun NextDoorStage() {
         },
         initial = { content, attachments ->
             scene.build()
-            scene.show(StreetState.shownDepth, StreetState.storeys)
+            scene.show(StreetState.guide, StreetState.shownDepth, StreetState.storeys)
             scene.panel = attachments.entity(PANEL)
             scene.room?.let { content.addEntity(it) }
             ready = true
         },
         update = { _, _ ->
             // Reading these here makes Compose call update again whenever they change.
-            scene.show(StreetState.shownDepth, StreetState.storeys)
+            scene.show(StreetState.guide, StreetState.shownDepth, StreetState.storeys)
         },
     )
 }
@@ -287,8 +289,10 @@ private suspend fun openWhereYouAre(scene: NextDoorScene) {
 private fun NextDoorPanel(onBack: () -> Unit) {
     val storeys = StreetState.storeys
     val shownDepth = StreetState.shownDepth
-    val lightLine = remember(shownDepth, storeys) { CheckLabel.lightLine(DemoStreet.assess(shownDepth, storeys)) }
-    val clear = lightLine.outcome == CheckOutcome.PASS
+    val guide = StreetState.guide
+    val lightLine = remember(guide, shownDepth, storeys) {
+        CheckLabel.lightLine(DemoStreet.assess(guide, shownDepth, storeys))
+    }
 
     Column(
         modifier = Modifier
@@ -302,8 +306,8 @@ private fun NextDoorPanel(onBack: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text = "Next door's kitchen window", style = PicoTheme.typography.titleMedium)
-            Badge(text = lightLine.text, passes = clear)
+            Text(text = "Next door's kitchen diner", style = PicoTheme.typography.titleMedium)
+            Badge(text = lightLine.text, outcome = lightLine.outcome)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -316,7 +320,11 @@ private fun NextDoorPanel(onBack: () -> Unit) {
         StoreyPicker(Modifier.width(300.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = if (clear) "Clear of the light line." else "The red part is past the light line.",
+                text = when (lightLine.outcome) {
+                    CheckOutcome.FLAG -> "The amber part is past ${guide.name}'s light line."
+                    CheckOutcome.FAIL -> "The red part is past ${guide.name}'s light line."
+                    else -> "Clear of ${guide.name}'s light line."
+                },
                 style = PicoTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
@@ -338,12 +346,16 @@ private class NextDoorScene {
     /** The floating panel. [openAt] puts it in the view. */
     var panel: Entity? = null
 
-    private class DrawnLight(val storeys: Int, val entity: Entity, val glow: UnlitMaterial, val line: UnlitMaterial)
+    private class DrawnLight(val guide: String, val storeys: Int, val entity: Entity, val glow: UnlitMaterial, val line: UnlitMaterial)
 
     private var extension: Entity? = null
     private var crossing: Entity? = null
+
+    /** The extension's garden end, for when all of it is past the line. The triangle then sits behind it. */
+    private var crossingEnd: Entity? = null
+    private var crossingMaterial: UnlitMaterial? = null
     private var lights: List<DrawnLight> = emptyList()
-    private var shown: Pair<Double, Int>? = null
+    private var shown: Triple<CouncilGuide, Double, Int>? = null
 
     fun build() {
         if (owner != null) return
@@ -389,30 +401,40 @@ private class NextDoorScene {
         val extension = draw(DemoStreetScene.extension(StreetState.shownDepth, StreetState.storeys), EXTENSION_WALLS)
         root.addChild(extension)
 
+        val crossingMaterial = plain(FAIL)
         val crossing = Entity().apply {
             setName("past the light line")
-            components.set(ModelComponent(crossingMesh(), plain(FAIL)))
+            components.set(ModelComponent(crossingMesh(), crossingMaterial))
         }
         root.addChild(crossing)
+        val crossingEnd = Entity().apply {
+            setName("end past the light line")
+            components.set(ModelComponent(MeshResource.createBox(Vector3(1f, 1f, 1f)), crossingMaterial))
+            enabled = false
+        }
+        root.addChild(crossingEnd)
 
-        lights = listOf(1, 2).map { storeys ->
-            val wedge = LightWedge(DemoStreet.assess(StreetState.shownDepth, storeys).lightLines.single())
+        lights = CouncilGuides.all.flatMap { guide -> listOf(1, 2).map { guide to it } }.map { (guide, storeys) ->
+            val wedge = LightWedge(DemoStreet.assess(guide, StreetState.shownDepth, storeys).lightLines.single().line)
+            val name = "${guide.id} $storeys storey"
             val glow = plain(PASS_LIGHT, opacity = GLOW_CLEAR)
             val line = plain(PASS_LIGHT)
-            val entity = Entity().apply { setName("light lines $storeys storey") }
+            val entity = Entity().apply { setName("light lines $name") }
             // The lines start under the window. Seen from inside they run away from you to the left and right.
-            entity.addChild(Entity().apply { components.set(ModelComponent(meshOf(NextDoorView.glow(wedge), "glow $storeys"), glow)) })
+            entity.addChild(Entity().apply { components.set(ModelComponent(meshOf(NextDoorView.glow(wedge), "glow $name"), glow)) })
             NextDoorView.lines(wedge).forEachIndexed { i, prism ->
-                entity.addChild(Entity().apply { components.set(ModelComponent(meshOf(prism, "line $storeys $i"), line)) })
+                entity.addChild(Entity().apply { components.set(ModelComponent(meshOf(prism, "line $name $i"), line)) })
             }
             root.addChild(entity)
-            DrawnLight(storeys, entity, glow, line)
+            DrawnLight(guide.id, storeys, entity, glow, line)
         }
 
         this.room = room
         this.owner = owner
         this.extension = extension
         this.crossing = crossing
+        this.crossingEnd = crossingEnd
+        this.crossingMaterial = crossingMaterial
         Log.i(TAG, "Next door built: ${NextDoorView.outside.size} boxes outside, ${NextDoorView.room.size} in the room")
     }
 
@@ -452,12 +474,20 @@ private class NextDoorScene {
     }
 
     /** Sizes the extension, and shows how much of it is past the light line. */
-    fun show(depth: Double, storeys: Int) {
-        if (owner == null || shown == depth to storeys) return
+    fun show(guide: CouncilGuide, depth: Double, storeys: Int) {
+        val wanted = Triple(guide, depth, storeys)
+        if (owner == null || shown == wanted) return
         extension?.place(DemoStreetScene.extension(depth, storeys))
 
-        val assessment = DemoStreet.assess(depth, storeys)
+        val assessment = DemoStreet.assess(guide, depth, storeys)
+        val outcome = assessment.lightLines.single().outcome
         val past = NextDoorView.crossing(assessment)
+        crossingMaterial?.setBaseColor(solidFor(outcome))
+        crossingEnd?.let { entity ->
+            val end = past?.end(depth)
+            entity.enabled = end != null
+            if (end != null) entity.place(end)
+        }
         crossing?.let { entity ->
             entity.enabled = past != null
             if (past != null) {
@@ -469,13 +499,13 @@ private class NextDoorScene {
             }
         }
         lights.forEach { light ->
-            light.entity.enabled = light.storeys == storeys
-            val colour = if (past == null) PASS_LIGHT else FAIL_LIGHT
+            light.entity.enabled = light.guide == guide.id && light.storeys == storeys
+            val colour = lightFor(outcome)
             light.line.setBaseColor(colour)
             light.glow.setBaseColor(colour)
             light.glow.setOpacity(if (past == null) GLOW_CLEAR else GLOW_CROSSED)
         }
-        shown = depth to storeys
+        shown = wanted
     }
 
     fun destroy() {
@@ -485,6 +515,8 @@ private class NextDoorScene {
         panel = null
         extension = null
         crossing = null
+        crossingEnd = null
+        crossingMaterial = null
         lights = emptyList()
         shown = null
     }

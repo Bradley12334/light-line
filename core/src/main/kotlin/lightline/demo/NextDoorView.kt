@@ -4,13 +4,15 @@ import lightline.geometry.Prism
 import lightline.geometry.Polygon
 import lightline.geometry.Vec2
 import lightline.rules.Assessment
+import lightline.rules.LightLineRule
+import kotlin.math.min
 import kotlin.math.tan
 
 /**
  * The view from next door's kitchen window at life size, on the same plan and in the same metres as [DemoStreet].
  *
  * You stand in the kitchen just behind the middle of the window, looking straight out over the gardens (north).
- * The extension is on your right. The part of it past the light line is drawn in red, so you can see what the
+ * The extension is on your right. The part of it past the light line is drawn in red or amber, so you can see what the
  * rule is about from where the neighbour stands. This shows what blocks the view. It doesn't simulate daylight.
  */
 object NextDoorView {
@@ -94,25 +96,45 @@ object NextDoorView {
     )
 
     /**
-     * The part of the extension past the light line, as the triangle at its near garden corner.
-     * [across] is how far it reaches along the extension's end, and [out] how far it runs back down its side.
+     * The part of the extension past the light line. It is a triangle at the near garden corner: [across] is how far
+     * it reaches along the extension's end, and [out] how far it runs back down its side.
+     *
+     * When the line gets as far as the extension's other side, the whole of the garden end is past it too. That is
+     * [endLength] metres long, and the triangle sits behind it.
      */
-    data class Crossing(val across: Double, val out: Double, val height: Double) {
-        /** The near garden corner, a little outside the extension. */
-        fun corner(depthMetres: Double) = Vec2(-PROUD, depthMetres + PROUD)
+    data class Crossing(val across: Double, val out: Double, val endLength: Double, val height: Double) {
+        /** The triangle's square corner, a little outside the extension. */
+        fun corner(depthMetres: Double) = Vec2(
+            DemoStreet.EXTENSION_WEST_METRES - PROUD,
+            if (endLength > 0.0) depthMetres - endLength else depthMetres + PROUD,
+        )
         val drawnAcross: Double get() = across + PROUD
         val drawnOut: Double get() = out + PROUD
         val drawnHeight: Double get() = height + PROUD
+
+        /** The garden end, or null when only the triangle is past the line. */
+        fun end(depthMetres: Double): SceneBox? = if (endLength <= 0.0) null else SceneBox(
+            "end past the light line", BoxKind.EXTENSION,
+            DemoStreet.EXTENSION_WEST_METRES - PROUD, DemoStreet.EXTENSION_EAST_METRES + PROUD,
+            depthMetres - endLength, depthMetres + PROUD, 0.0, drawnHeight,
+        )
     }
 
     /** Null when the extension stays behind the light line. */
     fun crossing(assessment: Assessment): Crossing? {
-        val result = assessment.lightLines.single()
-        if (result.passes) return null
-        val across = result.overshootMetres / tan(Math.toRadians(result.angleFromWallDegrees))
-        // On the demo street the line never gets as far as the extension's other side, so this is always a triangle.
-        check(across < DemoStreet.EXTENSION_WIDTH_METRES) { "The light line crosses the whole extension" }
-        return Crossing(across, result.overshootMetres, assessment.proposal.storeys * DemoStreetScene.STOREY_HEIGHT_METRES)
+        val line = assessment.lightLines.single().line
+        if (line.passes) return null
+        val slope = tan(Math.toRadians(line.angleFromWallDegrees))
+        val across = min(line.overshootMetres / slope, DemoStreet.EXTENSION_WIDTH_METRES)
+        val out = across * slope
+        val end = line.overshootMetres - out
+        return Crossing(
+            across = across,
+            out = out,
+            // Under a millimetre there is nothing to draw.
+            endLength = if (end > LightLineRule.TOLERANCE_METRES) end else 0.0,
+            height = assessment.proposal.storeys * DemoStreetScene.STOREY_HEIGHT_METRES,
+        )
     }
 
     /** One metre each way, with its square corner at the origin, running east and back towards the house. */
@@ -123,5 +145,5 @@ object NextDoorView {
 
     /** The light lines on the grass. Thinner than in the model, where they have to show at a small scale. */
     fun lines(wedge: LightWedge): List<Prism> =
-        wedge.edges.map { Prism.wall(it, LINE_WIDTH, GLOW_BOTTOM, LINE_TOP) }
+        (wedge.edges + wedge.leads).map { Prism.wall(it, LINE_WIDTH, GLOW_BOTTOM, LINE_TOP) }
 }

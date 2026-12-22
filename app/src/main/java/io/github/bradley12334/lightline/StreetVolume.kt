@@ -50,15 +50,17 @@ import kotlin.math.abs
 import lightline.demo.BoxKind
 import lightline.demo.CheckLabel
 import lightline.demo.CheckMarks
-import lightline.demo.CheckOutcome
 import lightline.demo.DemoStreet
 import lightline.demo.DemoStreetScene
 import lightline.demo.DepthDrag
-import lightline.demo.DistanceCheck
 import lightline.demo.LightWedge
+import lightline.demo.MarkKind
 import lightline.demo.SceneBox
 import lightline.geometry.Prism
 import lightline.rules.Assessment
+import lightline.rules.CheckOutcome
+import lightline.rules.CouncilGuide
+import lightline.rules.CouncilGuides
 
 /** The space left each side of the street, because its front edge looks wider than the panel from close up. */
 val STREET_SIDE_MARGIN = 28.dp
@@ -73,15 +75,16 @@ private const val FILL = 0.9f
 
 /**
  * The demo street in 3D, under the checks panel: two rows of box houses back to back, the road, next door's windows,
- * and the rear extension, which turns green or red with the checks.
+ * and the rear extension, which turns green, amber or red with the checks of the council on the dial.
  *
  * Pinch the extension or its white handle and pull to change the depth. Only movement along the garden counts.
- * The light lines from next door's kitchen window are drawn as a wedge: 45 degrees for two storeys, 60 for one.
- * The wedge is red while the extension reaches into it and green when it is clear.
+ * The light lines from next door's kitchen window are drawn as a wedge, starting where that council measures from.
+ * The wedge is green while the extension is clear of it.
  *
- * The 4 m guide is a frame that turns amber once the extension comes through it. The 20 m back to back minimum is
- * a strip in front of the house behind that turns red once a two storey extension reaches it. Each check has a
- * label floating over it with the live figure.
+ * The depth guide is a frame the extension comes through. The distance down the garden is a strip in front of the
+ * house behind, or the garden fence, that it has to stay out of. A council without one of these rules doesn't show it.
+ * Anything broken turns red, or amber where the guide leaves room for a good reason. Each check has a label floating
+ * over it with the live figure.
  *
  * The plan (x east, y north) is turned so north points left: the gardens run left to right in front of you,
  * the home being extended is on the right, and next door is the nearest house.
@@ -142,6 +145,7 @@ fun StreetVolume(modifier: Modifier = Modifier) {
             // Reading these here makes Compose call update again whenever they change.
             val depth = StreetState.shownDepth
             val storeys = StreetState.storeys
+            val guide = StreetState.guide
             val size = viewSize
 
             if (size != IntSize.Zero && scene.fittedFor != size) {
@@ -154,30 +158,30 @@ fun StreetVolume(modifier: Modifier = Modifier) {
                     scene.fittedFor = size
                 }
             }
-            scene.showExtension(depth, storeys)
+            scene.showExtension(guide, depth, storeys)
         },
     )
 
     DisposableEffect(Unit) { onDispose { scene.destroy() } }
 }
 
-/** The labels in the street, one over each check. North is left, so they run back to back, depth, light line. */
+/** The labels in the street, one over each check. North is left, so they run distance, depth, light line. */
 private enum class StreetLabel(val x: Double, val y: Double, val words: (Assessment) -> CheckLabel) {
     /** Over the row's nearest edge, so next door's house can't hide it when you look from low down. */
     LIGHT_LINE(-10.2, -8.0, CheckLabel.Companion::lightLine),
 
-    /** Over the 4 m frame, a little to the garden side so it clears the light line's label. */
-    DEPTH(2.0, 5.5, CheckLabel.Companion::depth),
+    /** Over the depth frame, a little to the garden side so it clears the light line's label. */
+    DEPTH(2.5, 5.5, CheckLabel.Companion::depth),
 
     /** Over the garden, about halfway to the house behind. */
-    BACK_TO_BACK(2.0, 17.8, CheckLabel.Companion::backToBack),
+    DISTANCE(2.5, 17.8, CheckLabel.Companion::distance),
     ;
 
     /** The height of the label's bottom edge, clear of whatever is under it. */
     fun height(storeys: Int): Double = when (this) {
         LIGHT_LINE -> DemoStreetScene.HOUSE_HEIGHT_METRES + 0.8
         DEPTH -> storeys * DemoStreetScene.STOREY_HEIGHT_METRES + 0.8
-        BACK_TO_BACK -> 4.4
+        DISTANCE -> 4.4
     }
 }
 
@@ -186,7 +190,8 @@ private enum class StreetLabel(val x: Double, val y: Double, val words: (Assessm
 private fun CheckLabelPanel(label: StreetLabel, unit: Dp) {
     val depth = StreetState.shownDepth
     val storeys = StreetState.storeys
-    val words = remember(depth, storeys) { label.words(DemoStreet.assess(depth, storeys)) }
+    val guide = StreetState.guide
+    val words = remember(guide, depth, storeys) { label.words(DemoStreet.assess(guide, depth, storeys)) }
     val (background, text) = when (words.outcome) {
         CheckOutcome.PASS -> Color(0xFF1E7A45) to Color.White
         CheckOutcome.FLAG -> Color(0xFFFFB627) to Color(0xFF201600)
@@ -224,11 +229,11 @@ private class StreetScene {
     private var extensionMaterial: PhysicallyBasedMaterial? = null
     private var wedges: List<DrawnWedge> = emptyList()
     private var marks: Map<String, Entity> = emptyMap()
-    private var markMaterials: Map<DistanceCheck, List<UnlitMaterial>> = emptyMap()
+    private var markMaterials: Map<MarkKind, List<UnlitMaterial>> = emptyMap()
     private val labels = HashMap<StreetLabel, Entity>()
     private var scale = 0f
     private var streetPosition = Vector3.ZERO
-    private var shownExtension: Pair<Double, Int>? = null
+    private var shownExtension: Triple<CouncilGuide, Double, Int>? = null
     private var unitBox: MeshResource? = null
 
     private val bounds = DemoStreetScene.bounds
@@ -267,17 +272,21 @@ private class StreetScene {
         makeDraggable(handle, Vector3(1.4f, 2.5f, 2.5f))
         root.addChild(handle)
 
-        // One wedge per tested window for each height of extension. Only the ones that apply are shown.
-        wedges = STOREYS.flatMap { storeys ->
-            DemoStreet.assess(StreetState.shownDepth, storeys).lightLines.map { result ->
-                drawWedge(storeys, result.window.label, LightWedge(result)).also { root.addChild(it.entity) }
+        val everyCase = CouncilGuides.all.flatMap { guide ->
+            STOREYS.map { DemoStreet.assess(guide, StreetState.shownDepth, it) }
+        }
+        // One wedge per tested window for each council and height of extension. Only the ones that apply are shown.
+        wedges = everyCase.flatMap { case ->
+            case.lightLines.map { check ->
+                drawWedge(case.guide, case.proposal.storeys, check.line.window.label, LightWedge(check.line))
+                    .also { root.addChild(it.entity) }
             }
         }
 
-        // Two storeys has every mark. The ones that don't apply to a single storey are hidden when that is picked.
-        markMaterials = DistanceCheck.entries.associateWith { listOf(lightMaterial(opacity = 1f), lightMaterial(opacity = 0.22f)) }
-        marks = CheckMarks.forProposal(StreetState.shownDepth, storeys = 2).associate { mark ->
-            val material = markMaterials.getValue(mark.check)[if (mark.glow) 1 else 0]
+        // Every mark any council has. The ones that don't apply are hidden.
+        markMaterials = MarkKind.entries.associateWith { listOf(lightMaterial(opacity = 1f), lightMaterial(opacity = 0.22f)) }
+        marks = everyCase.flatMap { CheckMarks.forAssessment(it) }.distinctBy { it.box.id }.associate { mark ->
+            val material = markMaterials.getValue(mark.kind)[if (mark.glow) 1 else 0]
             val entity = Entity().apply {
                 setName(mark.box.id)
                 components.set(ModelComponent(box, material))
@@ -347,12 +356,13 @@ private class StreetScene {
     }
 
     /**
-     * Sizes the extension and colours it green when every check passes, red when one fails.
+     * Sizes the extension and gives it the colour of the worst check: green, amber or red.
      * Each wedge gets the result of its own window's light line, so it can be green while another check fails.
-     * The 4 m and 20 m marks each show their own check too.
+     * The other marks each show their own check too.
      */
-    fun showExtension(depth: Double, storeys: Int) {
-        if (shownExtension == depth to storeys) return
+    fun showExtension(guide: CouncilGuide, depth: Double, storeys: Int) {
+        val wanted = Triple(guide, depth, storeys)
+        if (shownExtension == wanted) return
         val extension = extension ?: return
         val box = DemoStreetScene.extension(depth, storeys)
         extension.transform().apply {
@@ -361,15 +371,17 @@ private class StreetScene {
         }
         handle?.transform()?.position = positionOf(DemoStreetScene.handle(depth))
 
-        val assessment = DemoStreet.assess(depth, storeys)
-        extensionMaterial?.let { paint(it, if (assessment.passes) PASS else FAIL) }
+        val assessment = DemoStreet.assess(guide, depth, storeys)
+        extensionMaterial?.let { paint(it, solidFor(assessment.outcome)) }
         wedges.forEach { wedge ->
-            val result = assessment.lightLines.firstOrNull { wedge.storeys == storeys && it.window.label == wedge.window }
-            wedge.entity.enabled = result != null
-            if (result != null) wedge.materials.forEach { it.setBaseColor(if (result.passes) PASS_LIGHT else FAIL_LIGHT) }
+            val check = assessment.lightLines.firstOrNull {
+                wedge.guide == guide.id && wedge.storeys == storeys && it.line.window.label == wedge.window
+            }
+            wedge.entity.enabled = check != null
+            if (check != null) wedge.materials.forEach { it.setBaseColor(lightFor(check.outcome)) }
         }
 
-        val current = CheckMarks.forProposal(depth, storeys).associateBy { it.box.id }
+        val current = CheckMarks.forAssessment(assessment).associateBy { it.box.id }
         marks.forEach { (id, entity) ->
             val mark = current[id]
             entity.enabled = mark != null
@@ -380,15 +392,11 @@ private class StreetScene {
                 }
             }
         }
-        // The guide calls going over 4 m a concern, not a fail, so it shows amber.
-        paintMarks(DistanceCheck.DEPTH, if (assessment.depth.flagged) FLAG_LIGHT else PASS_LIGHT)
-        paintMarks(DistanceCheck.BACK_TO_BACK, if (assessment.backToBack?.passes == false) FAIL_LIGHT else PASS_LIGHT)
+        current.values.distinctBy { it.kind }.forEach { mark ->
+            markMaterials[mark.kind]?.forEach { it.setBaseColor(lightFor(mark.outcome)) }
+        }
         placeLabels(storeys)
-        shownExtension = depth to storeys
-    }
-
-    private fun paintMarks(check: DistanceCheck, colour: Color4) {
-        markMaterials[check]?.forEach { it.setBaseColor(colour) }
+        shownExtension = wanted
     }
 
     fun destroy() {
@@ -430,12 +438,18 @@ private class StreetScene {
         entity.components.set(HoverEffectComponent())
     }
 
-    private class DrawnWedge(val storeys: Int, val window: String, val entity: Entity, val materials: List<UnlitMaterial>)
+    private class DrawnWedge(
+        val guide: String,
+        val storeys: Int,
+        val window: String,
+        val entity: Entity,
+        val materials: List<UnlitMaterial>,
+    )
 
-    private fun drawWedge(storeys: Int, window: String, wedge: LightWedge): DrawnWedge {
+    private fun drawWedge(guide: CouncilGuide, storeys: Int, window: String, wedge: LightWedge): DrawnWedge {
         val beam = lightMaterial(opacity = 1f)
         val glow = lightMaterial(opacity = 0.22f)
-        val name = "wedge $storeys storey $window"
+        val name = "wedge ${guide.id} $storeys storey $window"
         val entity = Entity().apply { setName(name) }
         fun add(prism: Prism, part: String, material: UnlitMaterial) = entity.addChild(
             Entity().apply {
@@ -446,7 +460,7 @@ private class StreetScene {
         add(wedge.floor, "floor", glow)
         wedge.sheets.forEachIndexed { i, sheet -> add(sheet, "sheet $i", glow) }
         wedge.beams.forEachIndexed { i, line -> add(line, "line $i", beam) }
-        return DrawnWedge(storeys, window, entity, listOf(beam, glow))
+        return DrawnWedge(guide.id, storeys, window, entity, listOf(beam, glow))
     }
 
     /** A material that shines its own colour whatever the room lighting, see through when [opacity] is under 1. */
