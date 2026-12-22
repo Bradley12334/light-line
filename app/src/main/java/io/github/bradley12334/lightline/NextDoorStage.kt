@@ -313,18 +313,15 @@ private fun NextDoorPanel(onBack: () -> Unit) {
             )
             DepthSlider(Modifier.weight(1f))
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            StoreyPicker(Modifier.width(270.dp))
-            Button(onClick = onBack, size = ButtonDefaults.Small) { Text(text = "Back to the street") }
+        StoreyPicker(Modifier.width(300.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = if (clear) "Clear of the light line." else "The red part is past the light line.",
+                style = PicoTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Button(onClick = onBack, size = ButtonDefaults.Small) { Text(text = "Back to the street", maxLines = 1) }
         }
-        Text(
-            text = if (clear) "Clear of the light line." else "The red part is past the light line.",
-            style = PicoTheme.typography.bodyMedium,
-        )
     }
 }
 
