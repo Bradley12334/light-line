@@ -163,8 +163,8 @@ fun StreetVolume(modifier: Modifier = Modifier) {
 
 /** The labels in the street, one over each check. North is left, so they run back to back, depth, light line. */
 private enum class StreetLabel(val x: Double, val y: Double, val words: (Assessment) -> CheckLabel) {
-    /** Over next door's roof. */
-    LIGHT_LINE(-3.4, -8.0, CheckLabel.Companion::lightLine),
+    /** Over the row's nearest edge, so next door's house can't hide it when you look from low down. */
+    LIGHT_LINE(-10.2, -8.0, CheckLabel.Companion::lightLine),
 
     /** Over the 4 m frame, a little to the garden side so it clears the light line's label. */
     DEPTH(2.0, 5.5, CheckLabel.Companion::depth),
@@ -251,18 +251,18 @@ private class StreetScene {
             val material = if (alternate) {
                 alternateHouse ?: material(ALTERNATE_HOUSE).also { alternateHouse = it }
             } else {
-                materials.getOrPut(sceneBox.kind) { material(colourFor(sceneBox.kind)) }
+                materials.getOrPut(sceneBox.kind) { material(streetColour(sceneBox.kind)) }
             }
             root.addChild(boxEntity(sceneBox, box, material))
         }
 
         val start = DemoStreetScene.extension(StreetState.shownDepth, StreetState.storeys)
-        val extensionMaterial = material(colourFor(BoxKind.EXTENSION))
+        val extensionMaterial = material(streetColour(BoxKind.EXTENSION))
         val extension = boxEntity(start, box, extensionMaterial)
         makeDraggable(extension, Vector3(1f, 1f, 1f))
         root.addChild(extension)
 
-        val handle = boxEntity(DemoStreetScene.handle(StreetState.shownDepth), box, material(colourFor(BoxKind.HANDLE)))
+        val handle = boxEntity(DemoStreetScene.handle(StreetState.shownDepth), box, material(streetColour(BoxKind.HANDLE)))
         // The handle is about 1 cm thick in the model, so its grab area is bigger than it looks.
         makeDraggable(handle, Vector3(1.4f, 2.5f, 2.5f))
         root.addChild(handle)
@@ -487,27 +487,8 @@ private class StreetScene {
         material.setEmissiveColor(Color4(colour.red * 0.3f, colour.green * 0.3f, colour.blue * 0.3f, 1f))
     }
 
-    private fun colourFor(kind: BoxKind): Color4 = when (kind) {
-        BoxKind.GROUND -> Color4(0.30f, 0.45f, 0.25f, 1f)
-        BoxKind.ROAD -> Color4(0.22f, 0.22f, 0.24f, 1f)
-        BoxKind.HOUSE -> Color4(0.80f, 0.78f, 0.74f, 1f)
-        BoxKind.HOME_BEING_EXTENDED -> Color4(0.93f, 0.86f, 0.66f, 1f)
-        BoxKind.HABITABLE_WINDOW -> Color4(1.00f, 0.85f, 0.30f, 1f)
-        BoxKind.OTHER_WINDOW -> Color4(0.45f, 0.55f, 0.65f, 1f)
-        BoxKind.EXTENSION -> FAIL
-        BoxKind.HANDLE -> Color4(0.95f, 0.95f, 0.95f, 1f)
-        BoxKind.CHECK_MARK -> PASS_LIGHT
-    }
-
     private companion object {
         /** The heights of extension the checks window offers. */
         val STOREYS = listOf(1, 2)
-
-        val PASS_LIGHT = Color4(0.20f, 1.00f, 0.45f, 1f)
-        val FLAG_LIGHT = Color4(1.00f, 0.68f, 0.10f, 1f)
-        val FAIL_LIGHT = Color4(1.00f, 0.22f, 0.18f, 1f)
-        val PASS = Color4(0.12f, 0.70f, 0.32f, 1f)
-        val FAIL = Color4(0.85f, 0.18f, 0.16f, 1f)
-        val ALTERNATE_HOUSE = Color4(0.66f, 0.62f, 0.58f, 1f)
     }
 }
