@@ -255,6 +255,9 @@ private suspend fun openWhereYouAre(scene: NextDoorScene) {
         var readings = 0
         for (attempt in 1..HEAD_TRIES) {
             delay(HEAD_WAIT_MS)
+            // PICO hides everything here while the app is paused, such as with the headset off. The panel can't be
+            // added then, so wait for it to come back.
+            while (scene.room?.enabledInHierarchy == false) delay(HEAD_WAIT_MS)
             val latest = headset.latestData
             if (latest !== nothingYet) {
                 val now = scene.openingPose(latest.hmdPose) ?: return
