@@ -21,6 +21,13 @@ fail() { printf '\n\033[31mSTOPPED: %s\033[0m\nCopy what you see here and send i
 java_major() { "$1/bin/java" -version 2>&1 | awk -F'"' '/version/ {split($2,v,"."); print v[1]; exit}'; }
 java_ok() { [ -x "$1/bin/java" ] || return 1; local m; m=$(java_major "$1"); [ -n "$m" ] && [ "$m" -ge 17 ] 2>/dev/null && [ "$m" -le 23 ]; }
 
+# Throws away anything pasted while the script was working, then shows typing again
+quiet_end() {
+  stty -icanon min 0 time 0 </dev/tty 2>/dev/null
+  while IFS= read -r -t 1 -n 1000 _ </dev/tty; do :; done
+  [ -n "$TTY_SETTINGS" ] && stty "$TTY_SETTINGS" </dev/tty 2>/dev/null
+}
+
 step "1 of 4  Finding Java"
 JAVA=""
 pico_java=$(find "$HOME/.pico/primer-cli/jdk" -type f -path '*/bin/java' 2>/dev/null | head -1)
@@ -54,13 +61,20 @@ chmod +x gradlew
 
 step "4 of 4  Reading the guides"
 if [ -z "$ANTHROPIC_API_KEY" ]; then
-  echo "Paste your Anthropic API key and press Return. Nothing will show as you paste. That is normal."
-  read -rs ANTHROPIC_API_KEY </dev/tty || fail "No key was entered."
+  # Typing stays hidden until the guides are read, so a second paste can't show the key or run as a command
+  TTY_SETTINGS=$(stty -g </dev/tty 2>/dev/null)
+  trap quiet_end EXIT
+  stty -echo </dev/tty 2>/dev/null
+  echo "Paste your Anthropic API key once, then press Return. Nothing will show as you paste. That is normal."
+  read -r ANTHROPIC_API_KEY </dev/tty || fail "No key was entered."
 fi
 ANTHROPIC_API_KEY=$(printf '%s' "$ANTHROPIC_API_KEY" | tr -d '[:space:]')
-[ -n "$ANTHROPIC_API_KEY" ] || fail "No key was entered."
+case "$ANTHROPIC_API_KEY" in
+  sk-ant-*) echo "Got the key (${#ANTHROPIC_API_KEY} characters). Reading takes a minute or two. Don't paste it again." ;;
+  *) unset ANTHROPIC_API_KEY; fail "That isn't an Anthropic API key. They start with sk-ant-. Run this again and paste the key once." ;;
+esac
 export ANTHROPIC_API_KEY
-reader/build/install/reader/bin/reader "$PDFS" "$PACKS" 2>&1 </dev/null | grep -v SLF4J | tee "$PACKS/run.txt"
+reader/build/install/reader/bin/reader "$PDFS" "$PACKS" 2>&1 </dev/null | grep --line-buffered -v SLF4J | tee "$PACKS/run.txt"
 status=${PIPESTATUS[0]}
 unset ANTHROPIC_API_KEY
 mkdir -p "$HOME/Downloads"
