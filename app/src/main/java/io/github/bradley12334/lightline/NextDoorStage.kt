@@ -7,14 +7,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,15 +38,17 @@ import com.pico.spatial.core.ecs.resource.UnlitMaterial
 import com.pico.spatial.core.math.Color4
 import com.pico.spatial.core.math.EulerAngles
 import com.pico.spatial.core.math.Vector3
+import com.pico.spatial.tracking.hmd.HMDPose
+import com.pico.spatial.tracking.hmd.HMDTrackingProvider
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.PicoTheme
-import com.pico.spatial.ui.design.Slider
-import com.pico.spatial.ui.design.SliderDefaults
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.platform.LengthUnit
 import com.pico.spatial.ui.platform.LocalPhysicalLengthConverter
+import com.pico.spatial.ui.platform.LocalSpatialContainerRecenterManager
+import com.pico.spatial.ui.platform.SpatialContainerRecenterListener
 import com.pico.spatial.ui.platform.containers.OpenStageResult
 import com.pico.spatial.ui.platform.containers.StageStyle
 import com.pico.spatial.ui.platform.containers.closeStage
@@ -66,6 +69,7 @@ import lightline.demo.DemoStreet
 import lightline.demo.DemoStreetScene
 import lightline.demo.LightWedge
 import lightline.demo.NextDoorView
+import lightline.demo.OpeningPose
 import lightline.demo.SceneBox
 import lightline.geometry.Prism
 
@@ -140,13 +144,13 @@ object NextDoorVisit {
 
 /** How far the panel is from you, how far left, and how high its middle is, in metres. */
 private const val PANEL_AHEAD = 1.9f
-private const val PANEL_LEFT = 0.58f
-private const val PANEL_HEIGHT = 1.42f
+private const val PANEL_LEFT = 0.62f
+private const val PANEL_HEIGHT = 1.27f
 private const val PANEL_TURN_DEGREES = 17f
 
 /** The panel is laid out in dp and shown at this many metres to the dp, so its text is easy to read from there. */
-private const val PANEL_METRES_PER_DP = 0.0015f
-private const val PANEL_WIDTH_DP = 600
+private const val PANEL_METRES_PER_DP = 0.0024f
+private const val PANEL_WIDTH_DP = 520
 
 /** How far to the right of straight out you look at the start, so the extension is in view without turning. */
 private const val START_TURN_DEGREES = 15f
@@ -178,7 +182,28 @@ fun NextDoorStage() {
         }
     }
 
-    // No size is set, as in PICO's own Stage sample. The origin is then the floor under you.
+    // PICO measures a Stage from the room, not from you, so the view is moved to wherever your head is. It stays
+    // hidden until then, and is moved again if you recentre the headset.
+    var recentres by remember { mutableIntStateOf(0) }
+    val recentreManager = LocalSpatialContainerRecenterManager.current
+    DisposableEffect(recentreManager) {
+        val listener = object : SpatialContainerRecenterListener {
+            override fun onRecenter() {
+                recentres++
+            }
+        }
+        recentreManager.register(listener)
+        onDispose { recentreManager.unregister(listener) }
+    }
+    var ready by remember { mutableStateOf(false) }
+    LaunchedEffect(ready, recentres) {
+        if (!ready) return@LaunchedEffect
+        val opening = findOpeningPose(scene)
+        Log.i(TAG, if (opening == null) "No head position, so using the middle of the room" else "Opening at $opening")
+        scene.openAt(opening)
+    }
+
+    // No size is set, as in PICO's own Stage sample.
     SpatialView(
         attachments = {
             AttachmentPanel(id = PANEL, alignment = AttachmentPanelComponent.Alignment.CENTER) {
@@ -199,8 +224,9 @@ fun NextDoorStage() {
                     // Turned a little to face you.
                     transform.eulerAngles = EulerAngles(0f, PANEL_TURN_DEGREES, 0f)
                 }
-                content.addEntity(owner)
             }
+            scene.room?.let { content.addEntity(it) }
+            ready = true
         },
         update = { _, _ ->
             // Reading these here makes Compose call update again whenever they change.
@@ -210,6 +236,35 @@ fun NextDoorStage() {
 }
 
 private const val PANEL = "next door panel"
+
+private const val HEAD_TRIES = 30
+private const val HEAD_WAIT_MS = 50L
+
+/**
+ * Where your head is, once two readings in a row agree, so a reading from before PICO settles isn't used.
+ * Null if the headset doesn't say within a second and a half.
+ */
+private suspend fun findOpeningPose(scene: NextDoorScene): OpeningPose? {
+    val headset = HMDTrackingProvider()
+    try {
+        headset.start()
+        var last: OpeningPose? = null
+        repeat(HEAD_TRIES) {
+            delay(HEAD_WAIT_MS)
+            val pose = headset.latestData.hmdPose
+            // Exactly zero is what the SDK gives before the first real reading.
+            if (pose.position != Vector3.ZERO) {
+                val now = scene.openingPose(pose)
+                if (now != null && last?.isCloseTo(now) == true) return now
+                last = now
+            }
+        }
+        Log.i(TAG, "Head position not steady. Tracking is ${headset.state}, support is ${headset.supportState}")
+        return last
+    } finally {
+        headset.stop()
+    }
+}
 
 @Composable
 private fun NextDoorPanel(onBack: () -> Unit) {
@@ -239,20 +294,14 @@ private fun NextDoorPanel(onBack: () -> Unit) {
                 style = PicoTheme.typography.titleMedium,
                 modifier = Modifier.width(130.dp),
             )
-            Slider(
-                value = StreetState.depth,
-                onValueChange = { StreetState.depth = it },
-                modifier = Modifier.weight(1f).height(32.dp),
-                valueRange = DemoStreet.MIN_DEPTH_METRES.toFloat()..DemoStreet.MAX_DEPTH_METRES.toFloat(),
-                sliderSpec = SliderDefaults.Small,
-            )
+            DepthSlider(Modifier.weight(1f))
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            StoreyPicker(Modifier.width(300.dp))
+            StoreyPicker(Modifier.width(270.dp))
             Button(onClick = onBack, size = ButtonDefaults.Small) { Text(text = "Back to the street") }
         }
         Text(
@@ -264,11 +313,15 @@ private fun NextDoorPanel(onBack: () -> Unit) {
 
 /** Owns the life size view's entities, meshes and materials for as long as it is open. */
 private class NextDoorScene {
-    /** Everything hangs off this. It isn't turned, so the panel can be placed in front of you. */
+    /** Never moved, so head positions can be measured against it. */
+    var room: Entity? = null
+        private set
+
+    /** The view and its panel. Moved to where you are when the view opens, with your feet at its origin. */
     var owner: Entity? = null
         private set
 
-    private class DrawnLight(val storeys: Int, val entity: Entity, val materials: List<UnlitMaterial>)
+    private class DrawnLight(val storeys: Int, val entity: Entity, val glow: UnlitMaterial, val line: UnlitMaterial)
 
     private var extension: Entity? = null
     private var crossing: Entity? = null
@@ -292,7 +345,12 @@ private class NextDoorScene {
             return entity
         }
 
-        val owner = Entity().apply { setName("next door owner") }
+        val room = Entity().apply { setName("next door room") }
+        val owner = Entity().apply {
+            setName("next door owner")
+            enabled = false
+        }
+        room.addChild(owner)
         // Turned round your feet, so you start off looking a little towards the extension.
         val root = Entity().apply {
             setName("next door")
@@ -322,7 +380,7 @@ private class NextDoorScene {
 
         lights = listOf(1, 2).map { storeys ->
             val wedge = LightWedge(DemoStreet.assess(StreetState.shownDepth, storeys).lightLines.single())
-            val glow = plain(PASS_LIGHT, opacity = 0.25f)
+            val glow = plain(PASS_LIGHT, opacity = GLOW_CLEAR)
             val line = plain(PASS_LIGHT)
             val entity = Entity().apply { setName("light lines $storeys storey") }
             // The lines start under the window. Seen from inside they run away from you to the left and right.
@@ -331,13 +389,39 @@ private class NextDoorScene {
                 entity.addChild(Entity().apply { components.set(ModelComponent(meshOf(prism, "line $storeys $i"), line)) })
             }
             root.addChild(entity)
-            DrawnLight(storeys, entity, listOf(glow, line))
+            DrawnLight(storeys, entity, glow, line)
         }
 
+        this.room = room
         this.owner = owner
         this.extension = extension
         this.crossing = crossing
         Log.i(TAG, "Next door built: ${NextDoorView.outside.size} boxes outside, ${NextDoorView.room.size} in the room")
+    }
+
+    /** Works out where to open from a headset reading, or null if the view is closing. */
+    fun openingPose(pose: HMDPose): OpeningPose? {
+        val room = room ?: return null
+        val rotation = room.convertRotationFrom(pose.rotation, null)
+        return OpeningPose.from(
+            head = room.convertPositionFrom(pose.position, null).toDoubles(),
+            ahead = rotation.rotateVector(Vector3(0f, 0f, -1f)).toDoubles(),
+            up = rotation.rotateVector(Vector3(0f, 1f, 0f)).toDoubles(),
+        )
+    }
+
+    private fun Vector3.toDoubles() = doubleArrayOf(x.toDouble(), y.toDouble(), z.toDouble())
+
+    /** Moves the view to you and shows it. With no pose it is left where PICO opened the Stage. */
+    fun openAt(opening: OpeningPose?) {
+        val owner = owner ?: return
+        if (opening != null) {
+            owner.transform().apply {
+                position = Vector3(opening.x.toFloat(), opening.floor.toFloat(), opening.z.toFloat())
+                eulerAngles = EulerAngles(0f, opening.turnDegrees.toFloat(), 0f)
+            }
+        }
+        owner.enabled = true
     }
 
     /** Sizes the extension, and shows how much of it is past the light line. */
@@ -359,13 +443,17 @@ private class NextDoorScene {
         }
         lights.forEach { light ->
             light.entity.enabled = light.storeys == storeys
-            light.materials.forEach { it.setBaseColor(if (past == null) PASS_LIGHT else FAIL_LIGHT) }
+            val colour = if (past == null) PASS_LIGHT else FAIL_LIGHT
+            light.line.setBaseColor(colour)
+            light.glow.setBaseColor(colour)
+            light.glow.setOpacity(if (past == null) GLOW_CLEAR else GLOW_CROSSED)
         }
         shown = depth to storeys
     }
 
     fun destroy() {
-        owner?.destroy()
+        room?.destroy()
+        room = null
         owner = null
         extension = null
         crossing = null
@@ -406,6 +494,8 @@ private class NextDoorScene {
         UnlitMaterial.create(if (opacity < 1f) BlendingMode.TRANSPARENT else BlendingMode.OPAQUE).apply {
             setBaseColor(colour)
             setCullingMode(MaterialCullingMode.NONE)
+            // Otherwise PICO dulls the colours, and they stop matching the panel.
+            setApplyToneMapping(false)
             if (opacity < 1f) {
                 setOpacity(opacity)
                 setDepthWrite(false)
@@ -436,6 +526,10 @@ private class NextDoorScene {
     }
 
     private companion object {
+        /** Red over green grass turns brown unless it is strong, so the crossed glow is more solid. */
+        const val GLOW_CLEAR = 0.35f
+        const val GLOW_CROSSED = 0.7f
+
         val EXTENSION_WALLS = Color4(0.95f, 0.92f, 0.84f, 1f)
     }
 }

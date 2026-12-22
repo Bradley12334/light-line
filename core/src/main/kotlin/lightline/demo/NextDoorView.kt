@@ -15,9 +15,9 @@ import kotlin.math.tan
  */
 object NextDoorView {
     /** How far out from the rear wall's outside face you stand. Negative is indoors. */
-    private const val STANDING_AT = -0.7
+    private const val STANDING_AT = -0.85
 
-    /** A standing adult's eyes, about. The headset uses your real height. */
+    /** A standing adult's eyes, about. The view opens with the floor this far below yours, even if you are sitting. */
     const val EYE_HEIGHT_METRES = 1.6
 
     const val ROOM_HEIGHT_METRES = 2.5

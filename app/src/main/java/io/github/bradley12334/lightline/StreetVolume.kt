@@ -163,8 +163,8 @@ fun StreetVolume(modifier: Modifier = Modifier) {
 
 /** The labels in the street, one over each check. North is left, so they run back to back, depth, light line. */
 private enum class StreetLabel(val x: Double, val y: Double, val words: (Assessment) -> CheckLabel) {
-    /** Over next door's roof. */
-    LIGHT_LINE(-3.4, -8.0, CheckLabel.Companion::lightLine),
+    /** Over the row's nearest edge, so next door's house can't hide it when you look from low down. */
+    LIGHT_LINE(-10.2, -8.0, CheckLabel.Companion::lightLine),
 
     /** Over the 4 m frame, a little to the garden side so it clears the light line's label. */
     DEPTH(2.0, 5.5, CheckLabel.Companion::depth),
