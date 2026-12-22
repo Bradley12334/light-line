@@ -2,6 +2,9 @@ package lightline.rules
 
 import lightline.geometry.Polygon
 import lightline.geometry.Vec2
+import lightline.rulebook.LineStart
+import lightline.rulebook.Outcome
+import lightline.rulebook.RuleKind
 import java.util.Locale
 import kotlin.math.max
 
@@ -21,66 +24,132 @@ data class Proposal(val footprint: Polygon, val storeys: Int, val rearWall: Rear
         get() = max(0.0, footprint.vertices.maxOf { (it - rearWall.pointOnWall) dot rearWall.outward })
 }
 
-data class DepthResult(val depthMetres: Double, val guideMetres: Double) {
-    /** A flag, not a fail. The guide says a deeper extension needs justifying. */
-    val flagged: Boolean get() = depthMetres > guideMetres + LightLineRule.TOLERANCE_METRES
+/** What is round the extension. The rules are tested against this. */
+data class Site(
+    val windows: List<NeighbourWindow>,
+    /** The distances known here, with the extension in place. A rule about any other distance isn't tested. */
+    val distances: Map<DistanceKind, Double>,
+    /** The kinds of rule that apply here, as well as the ones that always do. */
+    val conditions: Set<AppliesWhen>,
+)
+
+/** How a check came out. [FLAG] is over the guide's figure, but the guide leaves room for a good reason. */
+enum class CheckOutcome { PASS, FLAG, FAIL, NOT_TESTED }
+
+private fun outcomeOf(passes: Boolean, otherwise: Outcome): CheckOutcome = when {
+    passes -> CheckOutcome.PASS
+    otherwise == Outcome.FLAG -> CheckOutcome.FLAG
+    else -> CheckOutcome.FAIL
 }
 
-data class BackToBackResult(val distanceMetres: Double, val minimumMetres: Double) {
-    val passes: Boolean get() = distanceMetres >= minimumMetres - LightLineRule.TOLERANCE_METRES
+data class LightLineCheck(val line: LightLineResult, val rule: CouncilRule) {
+    val outcome: CheckOutcome get() = outcomeOf(line.passes, rule.outcome)
 }
+
+data class DepthCheck(val depthMetres: Double, val limitMetres: Double, val rule: CouncilRule) {
+    val outcome: CheckOutcome
+        get() = outcomeOf(depthMetres <= limitMetres + LightLineRule.TOLERANCE_METRES, rule.outcome)
+}
+
+data class DistanceCheck(val kind: DistanceKind, val metres: Double, val minimumMetres: Double, val rule: CouncilRule) {
+    val outcome: CheckOutcome
+        get() = outcomeOf(metres >= minimumMetres - LightLineRule.TOLERANCE_METRES, rule.outcome)
+}
+
+/** One check in words, short enough for half the width of the checks panel. */
+data class SummaryLine(val text: String, val outcome: CheckOutcome)
 
 data class Assessment(
+    val guide: CouncilGuide,
     val proposal: Proposal,
-    val lightLines: List<LightLineResult>,
+    val lightLines: List<LightLineCheck>,
     /** Windows that were not tested because they are not habitable rooms. */
     val skippedWindows: List<NeighbourWindow>,
-    val depth: DepthResult,
-    /** Null when no distance was given or the guide sets no minimum. */
-    val backToBack: BackToBackResult?,
+    /** Null when the guide gives no depth for this height of extension. */
+    val depth: DepthCheck?,
+    val distances: List<DistanceCheck>,
+    /** Rules that cover this extension but need something the site doesn't have, such as a facing blank wall. */
+    val untested: List<CouncilRule>,
 ) {
-    /** True when no rule fails. A depth flag on its own doesn't fail the proposal. */
-    val passes: Boolean
-        get() = lightLines.all { it.passes } && (backToBack == null || backToBack.passes)
+    /** The worst result of any check. */
+    val outcome: CheckOutcome
+        get() {
+            val results = lightLines.map { it.outcome } + listOfNotNull(depth?.outcome) + distances.map { it.outcome }
+            return when {
+                results.isEmpty() -> CheckOutcome.NOT_TESTED
+                CheckOutcome.FAIL in results -> CheckOutcome.FAIL
+                CheckOutcome.FLAG in results -> CheckOutcome.FLAG
+                else -> CheckOutcome.PASS
+            }
+        }
 
-    /** One plain line per check, for the checks window in the app and for the agent to read. */
-    fun summaryLines(): List<String> = buildList {
-        for (result in lightLines) {
-            val line = "${result.angleFromWallDegrees.toInt()}° line from ${result.window.label}"
-            add(if (result.passes) "$line: clear" else "$line: crossed by ${format("%.2f", result.overshootMetres)} m")
+    /** One plain line per check, for the panel in the app. */
+    fun summaryLines(): List<SummaryLine> = buildList {
+        for (check in lightLines) {
+            val line = check.line
+            val words = when {
+                !line.passes -> "crossed by ${metres("%.2f", line.overshootMetres)}"
+                else -> "clear"
+            }
+            add(SummaryLine("${line.angleFromWallDegrees.toInt()}° light line: $words", check.outcome))
         }
-        for (window in skippedWindows) {
-            add("${window.label}: skipped, not a habitable room")
+        depth?.let {
+            val words = if (it.outcome == CheckOutcome.PASS) "within" else "over"
+            add(SummaryLine("Depth ${metres("%.1f", it.depthMetres)}: $words the ${plain(it.limitMetres)} m guide", it.outcome))
         }
-        val depthText = "Depth ${format("%.2f", depth.depthMetres)} m"
-        val guideText = "${format("%.0f", depth.guideMetres)} m guide"
-        add(if (depth.flagged) "$depthText: over the $guideText, needs justifying" else "$depthText: within the $guideText")
-        backToBack?.let {
-            val distanceText = "Back to back ${format("%.1f", it.distanceMetres)} m"
-            val minimumText = "${format("%.0f", it.minimumMetres)} m minimum"
-            add(if (it.passes) "$distanceText: meets the $minimumText" else "$distanceText: under the $minimumText")
+        for (check in distances) {
+            val name = when (check.kind) {
+                DistanceKind.BACK_TO_BACK -> "Back to back"
+                DistanceKind.WINDOW_TO_WINDOW -> "Window to window"
+                DistanceKind.WINDOW_TO_OTHER_ROOM -> "Window to other room"
+                DistanceKind.WINDOW_TO_BLANK_WALL -> "Window to blank wall"
+                DistanceKind.WINDOW_TO_BOUNDARY -> "Window to fence"
+                DistanceKind.SIDE_TO_BOUNDARY -> "Gap at the side"
+            }
+            val words = if (check.outcome == CheckOutcome.PASS) "meets" else "under"
+            add(SummaryLine("$name ${metres("%.1f", check.metres)}: $words ${plain(check.minimumMetres)} m", check.outcome))
         }
     }
 
-    private fun format(pattern: String, value: Double): String = String.format(Locale.UK, pattern, value)
+    private fun metres(pattern: String, value: Double): String = String.format(Locale.UK, pattern, value) + " m"
+
+    private fun plain(value: Double): String = value.toString().removeSuffix(".0")
 }
 
-/** Runs every Reading check on a proposal. */
-object ReadingAssessor {
-    fun assess(
-        proposal: Proposal,
-        neighbourWindows: List<NeighbourWindow>,
-        backToBackMetres: Double? = null,
-    ): Assessment {
-        val angle = ReadingSpd.lightLineAngleDegrees(proposal.storeys)
-        val (habitable, skipped) = neighbourWindows.partition { it.habitable }
-        val minimum = ReadingSpd.minimumBackToBackMetres(proposal.storeys)
+/** Runs every one of a council's checks that fits the proposal and its site. */
+object CouncilAssessor {
+    fun assess(guide: CouncilGuide, proposal: Proposal, site: Site): Assessment {
+        val storeys = proposal.storeys
+        val rules = guide.rules.filter {
+            storeys in it.storeys && (it.appliesWhen == AppliesWhen.ALWAYS || it.appliesWhen in site.conditions)
+        }
+        val (habitable, skipped) = site.windows.partition { it.habitable }
+        val (testable, untested) = rules.filter { it.kind == RuleKind.MIN_DISTANCE }.partition { it.distance in site.distances }
         return Assessment(
+            guide = guide,
             proposal = proposal,
-            lightLines = habitable.map { LightLineRule.check(proposal.footprint, it, angle) },
+            lightLines = rules.filter { it.kind == RuleKind.LIGHT_LINE }.flatMap { rule ->
+                habitable.map { LightLineCheck(LightLineRule.check(proposal.footprint, it, testFor(rule)), rule) }
+            },
             skippedWindows = skipped,
-            depth = DepthResult(proposal.depthMetres, ReadingSpd.DEPTH_FLAG_METRES),
-            backToBack = if (backToBackMetres != null && minimum != null) BackToBackResult(backToBackMetres, minimum) else null,
+            // If a guide ever gives two that apply, the stricter one counts.
+            depth = rules.filter { it.kind == RuleKind.MAX_DEPTH }.minByOrNull { it.figureFor(storeys) }
+                ?.let { DepthCheck(proposal.depthMetres, it.figureFor(storeys), it) },
+            distances = testable.map {
+                val kind = checkNotNull(it.distance)
+                DistanceCheck(kind, site.distances.getValue(kind), it.figureFor(storeys), it)
+            },
+            untested = untested,
         )
     }
+
+    private fun testFor(rule: CouncilRule) = LightLineTest(
+        angleFromWallDegrees = rule.value,
+        fromNearestEdge = when (rule.lineStart) {
+            LineStart.WINDOW_MIDDLE -> false
+            LineStart.WINDOW_NEAREST_EDGE -> true
+            LineStart.NOT_STATED, LineStart.NOT_APPLICABLE -> error("The rule doesn't say where its light line starts")
+        },
+        allowedPastMetres = rule.allowedPastLineMetres ?: 0.0,
+    )
 }

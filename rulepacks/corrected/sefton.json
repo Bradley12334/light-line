@@ -1,0 +1,150 @@
+{
+  "id": "sefton",
+  "name": "Sefton",
+  "council": "Sefton Council",
+  "guide": "House Extensions SPD",
+  "date": "May 2023",
+  "url": "https://sefton.gov.uk/media/7543/houseextensionsspd-2023.pdf",
+  "pdf_sha256": "60d45e7972cfa189a1f7729f5eddc996b186685d5235375ba36b2fc5a6567f68",
+  "corrections": [
+    "45° lines (Annex 1): changed from a fail to a flag. The guide allows an exception if no unacceptable harm can be shown.",
+    "Up to 3 m past the line for two storeys (Annex 1): now marked so that it only applies when next door already has a single storey extension.",
+    "7 m from windows to the boundary (3.8): now for two storeys, plus 3 m for each storey above that. Haiku gave a flat 7 m to one, two and three storeys. The paragraph is in the section on two storey extensions, and its drawing shows 7 m on a two storey one.",
+    "12 m to a blank wall (3.8): the extra 3 m for each storey above two was missing."
+  ],
+  "rules": [
+    {
+      "kind": "light_line",
+      "storeys": [
+        1
+      ],
+      "value": 45.0,
+      "extra_per_storey_metres": null,
+      "line_start": "window_nearest_edge",
+      "allowed_past_line_metres": 3.0,
+      "distance_between": "not_applicable",
+      "outcome": "flag",
+      "paragraph": "Annex 1",
+      "applies_when": "always",
+      "condition": "Single storey rear extension measured from the nearest ground floor habitable window of a neighbour",
+      "quotes": [
+        {
+          "pdf_page": 26,
+          "text": "A line will be drawn from the point of this window closest to the proposed extension at"
+        },
+        {
+          "pdf_page": 28,
+          "text": "45-Degree guideline for single storey extensions"
+        },
+        {
+          "pdf_page": 28,
+          "text": "If a proposed single storey extension breaks this line by more than 3m then the extension will be considered unacceptable unless it can be demonstrated that the proposal will not result in unacceptable harm to residential amenity."
+        }
+      ]
+    },
+    {
+      "kind": "light_line",
+      "storeys": [
+        2,
+        3
+      ],
+      "value": 45.0,
+      "extra_per_storey_metres": null,
+      "line_start": "window_nearest_edge",
+      "allowed_past_line_metres": null,
+      "distance_between": "not_applicable",
+      "outcome": "flag",
+      "paragraph": "Annex 1",
+      "applies_when": "always",
+      "condition": "Two storey or higher rear extension measured against the 45 degree line",
+      "quotes": [
+        {
+          "pdf_page": 29,
+          "text": "If a proposed two storey (or higher) extension breaks the 45-degree guideline the extension will be considered unacceptable unless it can be demonstrated that the proposal will not result in unacceptable harm to residential amenity."
+        },
+        {
+          "pdf_page": 26,
+          "text": "A line will be drawn from the point of this window closest to the proposed extension at"
+        }
+      ]
+    },
+    {
+      "kind": "light_line",
+      "storeys": [
+        2,
+        3
+      ],
+      "value": 45.0,
+      "extra_per_storey_metres": null,
+      "line_start": "window_nearest_edge",
+      "allowed_past_line_metres": 3.0,
+      "distance_between": "not_applicable",
+      "outcome": "flag",
+      "paragraph": "Annex 1",
+      "applies_when": "next_door_has_single_storey_extension",
+      "condition": "Neighbour already has a single storey extension; measured from the first floor window nearest the extension",
+      "quotes": [
+        {
+          "pdf_page": 30,
+          "text": "The proposed two storey extension should not break the 45-degree line by more than 3m."
+        },
+        {
+          "pdf_page": 26,
+          "text": "A line will be drawn from the point of this window closest to the proposed extension at"
+        }
+      ]
+    },
+    {
+      "kind": "min_distance",
+      "storeys": [
+        2,
+        3
+      ],
+      "value": 12.0,
+      "extra_per_storey_metres": 3.0,
+      "line_start": "not_applicable",
+      "allowed_past_line_metres": null,
+      "distance_between": "window_to_blank_wall",
+      "outcome": "flag",
+      "paragraph": "3.8",
+      "applies_when": "always",
+      "condition": "Habitable room window of a two storey rear extension facing a blank wall",
+      "quotes": [
+        {
+          "pdf_page": 13,
+          "text": "Two-storey rear extensions should retain 12m where a habitable room window would face a blank wall."
+        },
+        {
+          "pdf_page": 13,
+          "text": "These distances should be increased by 3m for each additional storey"
+        }
+      ]
+    },
+    {
+      "kind": "min_distance",
+      "storeys": [
+        2,
+        3
+      ],
+      "value": 7.0,
+      "extra_per_storey_metres": 3.0,
+      "line_start": "not_applicable",
+      "allowed_past_line_metres": null,
+      "distance_between": "window_to_boundary",
+      "outcome": "flag",
+      "paragraph": "3.8",
+      "applies_when": "always",
+      "condition": "Habitable room windows in a rear extension facing the boundary fence or wall opposite",
+      "quotes": [
+        {
+          "pdf_page": 13,
+          "text": "There should be a minimum 7m distance between habitable room windows within the extension and the boundary fence/wall of the property opposite."
+        },
+        {
+          "pdf_page": 13,
+          "text": "These distances should be increased by 3m for each additional storey"
+        }
+      ]
+    }
+  ]
+}

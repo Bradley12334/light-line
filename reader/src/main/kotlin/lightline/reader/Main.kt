@@ -8,6 +8,8 @@ import lightline.rulebook.CheckedRules
 import lightline.rulebook.ProposedRule
 import lightline.rulebook.RuleChecker
 import lightline.rulebook.RuleKind
+import lightline.rules.CouncilGuide
+import lightline.rules.CouncilGuides
 import java.io.File
 import java.time.Instant
 import kotlin.system.exitProcess
@@ -18,9 +20,13 @@ private const val CAP_DOLLARS = 0.10
  * Usage: reader <folder with the PDFs, named by guide id> <folder for the packs> [--text-only]
  *
  * With --text-only it saves the words it gets out of each PDF and stops, so it costs nothing and needs no key.
+ *
+ * reader <folder with the PDFs> --check-corrected holds the corrected packs built into the app to the same quote test
+ * as the model's answers. That is free as well.
  */
 fun main(args: Array<String>) {
     val folders = args.filterNot { it.startsWith("--") }
+    if ("--check-corrected" in args && folders.size == 1) exitProcess(if (checkCorrected(File(folders.single()))) 0 else 1)
     if (folders.size != 2) {
         System.err.println("Usage: reader <PDF folder> <pack folder> [--text-only]")
         exitProcess(2)
@@ -89,6 +95,40 @@ private fun readGuide(guide: Guide, text: GuideText, packFolder: File, reader: H
     val checked = RuleChecker(text.pages).check(PackJson.parseAnswer(answer))
     save(File(packFolder, "${guide.id}.json"), PackJson.pack(guide, text, checked))
     print(report(checked))
+}
+
+/** True when every corrected rule's quotes and figures are in its guide word for word. */
+private fun checkCorrected(pdfFolder: File): Boolean = CouncilGuides.all.map { guide ->
+    println("\n${guide.council}, ${guide.guide}, corrected")
+    val file = File(pdfFolder, "${guide.id}.pdf")
+    if (!file.exists()) {
+        println("  FAILED: ${file.path} is missing. Download it from ${guide.url}")
+        return@map false
+    }
+    val text = GuideText.read(file)
+    if (text.sha256 != guide.pdfSha256) {
+        println("  FAILED: this isn't the PDF the rules came from")
+        return@map false
+    }
+    val problems = correctedProblems(guide, text.pages)
+    problems.forEach { println("  FAILED: $it") }
+    println("  ${guide.rules.size} rules checked, ${problems.size} problems")
+    problems.isEmpty()
+}.all { it }
+
+internal fun correctedProblems(guide: CouncilGuide, pages: List<String>): List<String> {
+    val checker = RuleChecker(pages)
+    return guide.rules.flatMap { rule ->
+        // The checker looks for a rule's value in its quotes, so the extra for each storey is put through as one too.
+        val extra = rule.extraPerStoreyMetres?.let { rule.asProposed().copy(value = it) }
+        listOfNotNull(rule.asProposed(), extra).flatMap { proposed ->
+            val checked = checker.check(listOf(proposed))
+            checked.rejected.flatMap { it.reasons } + checked.accepted.flatMap { kept ->
+                kept.quotes.zip(proposed.quotes).filter { (found, given) -> found != given }
+                    .map { (found, given) -> "On page ${found.pdfPage}, not ${given.pdfPage}: \"${given.text}\"" }
+            }
+        }
+    }
 }
 
 private fun saveText(guide: Guide, text: GuideText, packFolder: File) {

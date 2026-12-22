@@ -8,8 +8,10 @@ lifecycle = "2.8.7"
 junit-jupiter-engine = "5.12.1"
 anthropic = "3.26.0"
 pdfbox = "3.0.8"
+kotlinxSerialization = "1.7.1"
 
 [libraries]
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 anthropic-java = { module = "com.anthropic:anthropic-java", version.ref = "anthropic" }
 pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

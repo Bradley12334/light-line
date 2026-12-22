@@ -54,8 +54,6 @@ object DemoStreetScene {
 
     private const val GROUND_THICKNESS = 0.2
     private const val ROAD_THICKNESS = 0.05
-    private const val HABITABLE_WINDOW_WIDTH = 1.8
-    private const val OTHER_WINDOW_WIDTH = 1.2
     private const val WINDOW_SILL = 0.15
     private const val WINDOW_HEIGHT = 1.2
     private const val WINDOW_DEPTH = 0.15
@@ -108,7 +106,7 @@ object DemoStreetScene {
         // Next door's rear windows, sticking out a little from the wall so they show.
         // Habitable rooms on the ground floor, the rest upstairs.
         DemoStreet.neighbourWindows.forEach { window ->
-            val width = if (window.habitable) HABITABLE_WINDOW_WIDTH else OTHER_WINDOW_WIDTH
+            val width = window.widthMetres
             val sill = if (window.habitable) WINDOW_SILL + 0.85 else STOREY_HEIGHT_METRES + WINDOW_SILL + 0.85
             add(
                 SceneBox(
@@ -127,14 +125,14 @@ object DemoStreetScene {
         require(storeys >= 1) { "An extension has at least one storey" }
         return SceneBox(
             "extension", BoxKind.EXTENSION,
-            0.0, DemoStreet.EXTENSION_WIDTH_METRES, 0.0, depthMetres,
+            DemoStreet.EXTENSION_WEST_METRES, DemoStreet.EXTENSION_EAST_METRES, 0.0, depthMetres,
             0.0, storeys * STOREY_HEIGHT_METRES,
         )
     }
 
     /** The bar you pinch and pull, on the garden end of the extension. It isn't part of the building. */
     fun handle(depthMetres: Double): SceneBox {
-        val centre = DemoStreet.EXTENSION_WIDTH_METRES / 2
+        val centre = (DemoStreet.EXTENSION_WEST_METRES + DemoStreet.EXTENSION_EAST_METRES) / 2
         return SceneBox(
             "handle", BoxKind.HANDLE,
             centre - HANDLE_WIDTH / 2, centre + HANDLE_WIDTH / 2, depthMetres, depthMetres + HANDLE_LENGTH,
