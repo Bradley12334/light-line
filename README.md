@@ -4,10 +4,13 @@ Light Line is a PICO headset app I'm building for the PICO Space Program 2027 (N
 
 A dial switches between three councils: Reading, Kirklees and Sefton. The same extension can pass in one and break the rules in another.
 
+Pick any check and the panel shows the council's own words behind it, with the page they came from.
+
 ## What's here so far
 
 * `core` is the rules engine. It is plain Kotlin with no Android or XR code, so it can be tested on any computer.
 * `app` is the PICO app, built with the PICO Spatial SDK 6.3.4 for PICO OS 6. It opens one 3D window: the checks panel, with the demo street as box houses right under it. Pick single or two storey, then pull the extension's handle in the street or use the depth slider. Turn the dial to a council and the street changes to its rules. Every check reruns straight away. The light lines from next door's kitchen window are drawn as a wedge in the street. The depth guide is a frame the extension passes through. The distance down the garden is a strip in front of the house behind, or in front of the garden fence for Sefton. A broken rule turns red, or amber where the guide leaves room for a good reason. A label over each one gives the live figure.
+* Every check on the panel opens the council's own words. The figure being tested is highlighted in the quote, with the paragraph and the PDF page. The result above it stays live, so you can keep pulling the extension while you read.
 * The button on the panel takes you to next door's kitchen window at life size. You stand indoors behind the glass with the extension outside on your right, and the part of it past the light line is red, or amber where the council leaves room for a good reason. Move the depth slider there and watch it change. It shows what the rule measures. It doesn't simulate daylight or shadow.
 
 The rules come from the packs in `rulepacks/corrected`. On the demo street, a terrace, they are:
@@ -74,7 +77,7 @@ The build setup follows PICO's official Spatial SDK samples (Apache License 2.0)
 
 ## Status
 
-Started on 18 December 2026. Done: the rules engine, the checks panel, the street of box houses in a 3D volume, dragging the extension in the street, the light lines drawn as wedges, the 4 m and 20 m checks drawn in the street, and the life size view from the neighbour's window. The rulebook reader has read the three guides, its misreadings are corrected, and the council dial uses the corrected rules.
+Started on 18 December 2026. Done: the rules engine, the checks panel, the street of box houses in a 3D volume, dragging the extension in the street, the light lines drawn as wedges, the 4 m and 20 m checks drawn in the street, and the life size view from the neighbour's window. The rulebook reader has read the three guides, its misreadings are corrected, the council dial uses the corrected rules, and the app shows the council's own words behind each check.
 
 ## Licence
 

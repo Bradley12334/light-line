@@ -9,7 +9,8 @@
   "corrections": [
     "3 m and 4 m depth and the 1.5 m boundary gap (5.8): two storeys only. Haiku gave them to three storeys as well.",
     "The depth limits now say which homes they are for in a way the app can act on.",
-    "The gaps to a property boundary and the 12 m to a non-habitable room were all marked \"other\". Each now says what it is measured between."
+    "The gaps to a property boundary and the 12 m to a non-habitable room were all marked \"other\". Each now says what it is measured between.",
+    "Quotes put in the order of the guide. Added to Haiku's: the start of the list in 5.6 for the 1 m gap, and the words in 5.9 that leave room for a deeper two storey extension."
   ],
   "rules": [
     {
@@ -29,11 +30,11 @@
       "quotes": [
         {
           "pdf_page": 25,
-          "text": "not project out more than 3 metres from the rear wall of the original house for semi-detached and terraces houses or by 4 metres for detached properties;"
+          "text": "5.6 Single storey extensions should:"
         },
         {
           "pdf_page": 25,
-          "text": "5.6 Single storey extensions should:"
+          "text": "not project out more than 3 metres from the rear wall of the original house for semi-detached and terraces houses or by 4 metres for detached properties;"
         }
       ]
     },
@@ -54,11 +55,11 @@
       "quotes": [
         {
           "pdf_page": 25,
-          "text": "not project out more than 3 metres from the rear wall of the original house for semi-detached and terraces houses or by 4 metres for detached properties;"
+          "text": "5.6 Single storey extensions should:"
         },
         {
           "pdf_page": 25,
-          "text": "5.6 Single storey extensions should:"
+          "text": "not project out more than 3 metres from the rear wall of the original house for semi-detached and terraces houses or by 4 metres for detached properties;"
         }
       ]
     },
@@ -79,6 +80,10 @@
       "quotes": [
         {
           "pdf_page": 25,
+          "text": "5.6 Single storey extensions should:"
+        },
+        {
+          "pdf_page": 25,
           "text": "retain a gap of at least 1 metre from a property boundary, such as"
         }
       ]
@@ -94,17 +99,21 @@
       "allowed_past_line_metres": null,
       "distance_between": "not_applicable",
       "outcome": "flag",
-      "paragraph": "5.8",
+      "paragraph": "5.8 and 5.9",
       "applies_when": "terraced_or_semi",
       "condition": "Two-storey extension on a semi-detached or terraced house",
       "quotes": [
+        {
+          "pdf_page": 26,
+          "text": "5.8 Two-storey rear extensions will be considered based on the extent of overshadowing, loss of privacy and outlook."
+        },
         {
           "pdf_page": 26,
           "text": "not project out more than 3 metres from the rear wall of the original house or by 4 metres for detached properties;"
         },
         {
           "pdf_page": 26,
-          "text": "5.8 Two-storey rear extensions will be considered based on the extent of overshadowing, loss of privacy and outlook."
+          "text": "Larger extensions may be acceptable in certain circumstances if this can be justified"
         }
       ]
     },
@@ -119,17 +128,21 @@
       "allowed_past_line_metres": null,
       "distance_between": "not_applicable",
       "outcome": "flag",
-      "paragraph": "5.8",
+      "paragraph": "5.8 and 5.9",
       "applies_when": "detached",
       "condition": "Two-storey extension on a detached house",
       "quotes": [
+        {
+          "pdf_page": 26,
+          "text": "5.8 Two-storey rear extensions will be considered based on the extent of overshadowing, loss of privacy and outlook."
+        },
         {
           "pdf_page": 26,
           "text": "not project out more than 3 metres from the rear wall of the original house or by 4 metres for detached properties;"
         },
         {
           "pdf_page": 26,
-          "text": "5.8 Two-storey rear extensions will be considered based on the extent of overshadowing, loss of privacy and outlook."
+          "text": "Larger extensions may be acceptable in certain circumstances if this can be justified"
         }
       ]
     },
@@ -150,11 +163,11 @@
       "quotes": [
         {
           "pdf_page": 26,
-          "text": "be separated from the property boundary, such as a wall, fence or hedge, by at least 1.5 metre; and"
+          "text": "5.8 Two-storey rear extensions will be considered based on the extent of overshadowing, loss of privacy and outlook."
         },
         {
           "pdf_page": 26,
-          "text": "5.8 Two-storey rear extensions will be considered based on the extent of overshadowing, loss of privacy and outlook."
+          "text": "be separated from the property boundary, such as a wall, fence or hedge, by at least 1.5 metre; and"
         }
       ]
     },
@@ -177,11 +190,11 @@
       "quotes": [
         {
           "pdf_page": 14,
-          "text": "A line will be drawn from the midpoint in the nearest habitable room window of the adjacent property, at an angle of 45°, across the proposed extension."
+          "text": "When assessing the impact of overshadowing on neighbouring properties, the council will, as a starting point, have regard to the 45° guidelines."
         },
         {
           "pdf_page": 14,
-          "text": "When assessing the impact of overshadowing on neighbouring properties, the council will, as a starting point, have regard to the 45° guidelines."
+          "text": "A line will be drawn from the midpoint in the nearest habitable room window of the adjacent property, at an angle of 45°, across the proposed extension."
         }
       ]
     },

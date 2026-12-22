@@ -13,7 +13,7 @@ The files haven't been corrected, so they can be scored later. Claude then compa
 
 ## Corrected packs
 
-`corrected` holds the same 19 rules with those problems fixed. Each file starts with a list of what was changed. They also say, in a form the app can act on, which homes a rule is for (`applies_when`), what each distance is between, and how much is added for each extra storey. Haiku's quotes are kept, and two have a second quote added to prove the extra 3 m.
+`corrected` holds the same 19 rules with those problems fixed. Each file starts with a list of what was changed. They also say, in a form the app can act on, which homes a rule is for (`applies_when`), what each distance is between, and how much is added for each extra storey. Haiku's quotes are kept, but put in the order of the guide, because the app shows them. Some rules have quotes added by the review: to prove the extra 3 m, to say what a list is about, or to show where the guide leaves room for a good reason.
 
 The corrected rules pass the same word for word check. To run it again with the PDFs in a folder as `reading.pdf`, `kirklees.pdf` and `sefton.pdf`:
 
