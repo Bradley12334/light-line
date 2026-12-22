@@ -14,7 +14,7 @@ class DemoStreetTest {
         assertEquals(1.2, result.lightLines.single().overshootMetres, 1e-9)
         assertTrue(result.depth.flagged)
         val backToBack = assertNotNull(result.backToBack)
-        assertEquals(23.0, backToBack.distanceMetres, 1e-9)
+        assertEquals(20.4, backToBack.distanceMetres, 1e-9)
         assertTrue(backToBack.passes)
     }
 
@@ -31,6 +31,7 @@ class DemoStreetTest {
     @Test
     fun `back to back distance shrinks as the extension gets deeper`() {
         val backToBack = assertNotNull(DemoStreet.assess(DemoStreet.MAX_DEPTH_METRES, storeys = 2).backToBack)
-        assertEquals(21.6, backToBack.distanceMetres, 1e-9)
+        assertEquals(19.0, backToBack.distanceMetres, 1e-9)
+        assertFalse(backToBack.passes)
     }
 }

@@ -7,7 +7,7 @@ It starts with one council: Reading Borough Council's Design Guide to House Exte
 ## What's here so far
 
 * `core` is the rules engine. It is plain Kotlin with no Android or XR code, so it can be tested on any computer.
-* `app` is the PICO app, built with the PICO Spatial SDK 6.3.4 for PICO OS 6. It opens two windows: the checks panel, and a 3D volume beside it with the demo street as box houses. Pick single or two storey, then pull the extension's handle in the street or use the depth slider. Every check reruns straight away. The light lines from next door's kitchen window are drawn as a wedge in the street, 45° for two storeys and 60° for one, and it turns red when the extension reaches into it.
+* `app` is the PICO app, built with the PICO Spatial SDK 6.3.4 for PICO OS 6. It opens one 3D window: the checks panel, with the demo street as box houses right under it. Pick single or two storey, then pull the extension's handle in the street or use the depth slider. Every check reruns straight away. The light lines from next door's kitchen window are drawn as a wedge in the street, 45° for two storeys and 60° for one, and it turns red when the extension reaches into it. The 4 m guide is a frame the extension passes through, which turns amber because it is a flag and not a fail. The 20 m back to back minimum is a strip of garden in front of the house behind, which turns red when a two storey extension reaches it. A label over each one gives the live figure.
 
 The rules engine checks a proposed rear extension against these tests from paragraph 7.1.1 of the guide (paraphrased, not quoted):
 
@@ -44,7 +44,7 @@ The build setup follows PICO's official Spatial SDK samples (Apache License 2.0)
 
 ## Status
 
-Started on 18 December 2026. Done: the rules engine, the checks window, the street of box houses in a 3D volume, dragging the extension in the street, and the light lines drawn as wedges. Next: the 4 m and 20 m checks drawn in the street.
+Started on 18 December 2026. Done: the rules engine, the checks panel, the street of box houses in a 3D volume, dragging the extension in the street, the light lines drawn as wedges, and the 4 m and 20 m checks drawn in the street. Next: standing at the neighbour's window at life size.
 
 ## Licence
 

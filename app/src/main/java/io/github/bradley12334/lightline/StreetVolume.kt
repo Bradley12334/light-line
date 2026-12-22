@@ -1,18 +1,29 @@
 package io.github.bradley12334.lightline
 
 import android.util.Log
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.pico.spatial.core.ecs.AttachmentPanelComponent
 import com.pico.spatial.core.ecs.CollisionComponent
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.HoverEffectComponent
@@ -30,20 +41,30 @@ import com.pico.spatial.core.ecs.resource.ShapeResource
 import com.pico.spatial.core.ecs.resource.UnlitMaterial
 import com.pico.spatial.core.math.Color4
 import com.pico.spatial.core.math.Vector3
+import com.pico.spatial.ui.design.PicoTheme
+import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.foundation.gesture.TargetEntity
 import com.pico.spatial.ui.foundation.gesture.detectSpatialDragGesture
 import kotlin.math.abs
 import lightline.demo.BoxKind
+import lightline.demo.CheckLabel
+import lightline.demo.CheckMarks
+import lightline.demo.CheckOutcome
 import lightline.demo.DemoStreet
 import lightline.demo.DemoStreetScene
 import lightline.demo.DepthDrag
+import lightline.demo.DistanceCheck
 import lightline.demo.LightWedge
 import lightline.demo.SceneBox
 import lightline.geometry.Prism
+import lightline.rules.Assessment
 
-/** The id of the street volume, used to declare it in [mainApp] and to open it from the checks window. */
-const val STREET_VOLUME_ID = "Street"
+/** The space left each side of the street, because its front edge looks wider than the panel from close up. */
+val STREET_SIDE_MARGIN = 28.dp
+
+/** How wide the street's view is when the window is its normal size. The labels are sized against this. */
+private val STREET_VIEW_WIDTH = 844.dp
 
 private const val TAG = "LightLineStreet"
 
@@ -51,12 +72,16 @@ private const val TAG = "LightLineStreet"
 private const val FILL = 0.9f
 
 /**
- * The demo street in 3D: two rows of box houses back to back, the road, next door's windows,
+ * The demo street in 3D, under the checks panel: two rows of box houses back to back, the road, next door's windows,
  * and the rear extension, which turns green or red with the checks.
  *
  * Pinch the extension or its white handle and pull to change the depth. Only movement along the garden counts.
  * The light lines from next door's kitchen window are drawn as a wedge: 45 degrees for two storeys, 60 for one.
  * The wedge is red while the extension reaches into it and green when it is clear.
+ *
+ * The 4 m guide is a frame that turns amber once the extension comes through it. The 20 m back to back minimum is
+ * a strip in front of the house behind that turns red once a two storey extension reaches it. Each check has a
+ * label floating over it with the live figure.
  *
  * The plan (x east, y north) is turned so north points left: the gardens run left to right in front of you,
  * the home being extended is on the right, and next door is the nearest house.
@@ -66,6 +91,13 @@ fun StreetVolume(modifier: Modifier = Modifier) {
     val scene = remember { StreetScene() }
     val context = LocalContext.current
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
+    // The labels are sized as a share of the street's width, so they stay in step with the street if it is resized.
+    // One unit is a dp at the normal size.
+    val unit = if (viewSize.width == 0) {
+        1.dp
+    } else {
+        with(LocalDensity.current) { viewSize.width.toDp() } / STREET_VIEW_WIDTH.value
+    }
 
     SpatialView(
         modifier = modifier
@@ -88,8 +120,16 @@ fun StreetVolume(modifier: Modifier = Modifier) {
                     drag?.let { StreetState.depth = it.moveBy(outward).toFloat() }
                 }
             },
-        initial = { content, _ ->
+        attachments = {
+            StreetLabel.entries.forEach { label ->
+                AttachmentPanel(id = label, alignment = AttachmentPanelComponent.Alignment.BOTTOM_CENTER) {
+                    PicoTheme { CheckLabelPanel(label, unit) }
+                }
+            }
+        },
+        initial = { content, attachments ->
             scene.build()
+            StreetLabel.entries.forEach { label -> attachments.entity(label)?.let { scene.addLabel(label, it) } }
             scene.owner?.let { content.addEntity(it) }
             // Hand movement arrives in the view's pixels. Converting both ends of it gives metres in the volume.
             scene.pixelsToMetres = { pixels ->
@@ -121,6 +161,57 @@ fun StreetVolume(modifier: Modifier = Modifier) {
     DisposableEffect(Unit) { onDispose { scene.destroy() } }
 }
 
+/** The labels in the street, one over each check. North is left, so they run back to back, depth, light line. */
+private enum class StreetLabel(val x: Double, val y: Double, val words: (Assessment) -> CheckLabel) {
+    /** Over next door's roof. */
+    LIGHT_LINE(-3.4, -8.0, CheckLabel.Companion::lightLine),
+
+    /** Over the 4 m frame, a little to the garden side so it clears the light line's label. */
+    DEPTH(2.0, 5.5, CheckLabel.Companion::depth),
+
+    /** Over the garden, about halfway to the house behind. */
+    BACK_TO_BACK(2.0, 17.8, CheckLabel.Companion::backToBack),
+    ;
+
+    /** The height of the label's bottom edge, clear of whatever is under it. */
+    fun height(storeys: Int): Double = when (this) {
+        LIGHT_LINE -> DemoStreetScene.HOUSE_HEIGHT_METRES + 0.8
+        DEPTH -> storeys * DemoStreetScene.STOREY_HEIGHT_METRES + 0.8
+        BACK_TO_BACK -> 4.4
+    }
+}
+
+/** One label. It reads the shared depth itself, so it changes as you drag. */
+@Composable
+private fun CheckLabelPanel(label: StreetLabel, unit: Dp) {
+    val depth = StreetState.shownDepth
+    val storeys = StreetState.storeys
+    val words = remember(depth, storeys) { label.words(DemoStreet.assess(depth, storeys)) }
+    val (background, text) = when (words.outcome) {
+        CheckOutcome.PASS -> Color(0xFF1E7A45) to Color.White
+        CheckOutcome.FLAG -> Color(0xFFFFB627) to Color(0xFF201600)
+        CheckOutcome.FAIL -> Color(0xFFC62828) to Color.White
+        CheckOutcome.NOT_TESTED -> Color(0xFF4A4F57) to Color.White
+    }
+    Column(
+        modifier = Modifier
+            .background(background, RoundedCornerShape(unit * 6))
+            .padding(horizontal = unit * 10, vertical = unit * 6),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        with(LocalDensity.current) {
+            Text(
+                text = words.text,
+                color = text,
+                fontSize = (unit * 22).toSp(),
+                lineHeight = (unit * 27).toSp(),
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 /** Owns the street's entities, mesh and materials for as long as the volume is open. */
 private class StreetScene {
     var owner: Entity? = null
@@ -132,7 +223,11 @@ private class StreetScene {
     private var handle: Entity? = null
     private var extensionMaterial: PhysicallyBasedMaterial? = null
     private var wedges: List<DrawnWedge> = emptyList()
+    private var marks: Map<String, Entity> = emptyMap()
+    private var markMaterials: Map<DistanceCheck, List<UnlitMaterial>> = emptyMap()
+    private val labels = HashMap<StreetLabel, Entity>()
     private var scale = 0f
+    private var streetPosition = Vector3.ZERO
     private var shownExtension: Pair<Double, Int>? = null
     private var unitBox: MeshResource? = null
 
@@ -179,12 +274,42 @@ private class StreetScene {
             }
         }
 
+        // Two storeys has every mark. The ones that don't apply to a single storey are hidden when that is picked.
+        markMaterials = DistanceCheck.entries.associateWith { listOf(lightMaterial(opacity = 1f), lightMaterial(opacity = 0.22f)) }
+        marks = CheckMarks.forProposal(StreetState.shownDepth, storeys = 2).associate { mark ->
+            val material = markMaterials.getValue(mark.check)[if (mark.glow) 1 else 0]
+            val entity = Entity().apply {
+                setName(mark.box.id)
+                components.set(ModelComponent(box, material))
+            }
+            root.addChild(entity)
+            mark.box.id to entity
+        }
+
         this.owner = owner
         this.root = root
         this.extension = extension
         this.handle = handle
         this.extensionMaterial = extensionMaterial
-        Log.i(TAG, "Street built: ${DemoStreetScene.fixedBoxes.size + 2} boxes, ${wedges.size} light wedges")
+        Log.i(TAG, "Street built: ${DemoStreetScene.fixedBoxes.size + 2} boxes, ${wedges.size} light wedges, ${marks.size} check marks")
+    }
+
+    /** Adds a label. It hangs off the owner, not the scaled street, so the text keeps its real size. */
+    fun addLabel(label: StreetLabel, entity: Entity) {
+        owner?.addChild(entity)
+        labels[label] = entity
+    }
+
+    private fun placeLabels(storeys: Int) {
+        if (scale <= 0f) return
+        labels.forEach { (label, entity) ->
+            val inStreet = place(label.x, label.y, label.height(storeys))
+            entity.transform().position = Vector3(
+                streetPosition.x + inStreet.x * scale,
+                streetPosition.y + inStreet.y * scale,
+                streetPosition.z + inStreet.z * scale,
+            )
+        }
     }
 
     /** Scales and centres the street to fill the view, whose half sizes are given in metres. */
@@ -201,11 +326,13 @@ private class StreetScene {
             height = (2 * height * FILL).toDouble(),
         ).toFloat()
         this.scale = scale
+        // Sit the ground on the bottom of the view.
+        streetPosition = Vector3(0f, -height * FILL - bounds.bottom.toFloat() * scale, 0f)
         root.transform().apply {
             scaleVector = Vector3(scale, scale, scale)
-            // Sit the ground on the bottom of the view.
-            position = Vector3(0f, -height * FILL - bounds.bottom.toFloat() * scale, 0f)
+            position = streetPosition
         }
+        placeLabels(StreetState.storeys)
         Log.i(TAG, "Street fitted: view half sizes $halfWidth x $halfHeight x $halfDepth m, scale 1:${(1 / scale).toInt()}")
     }
 
@@ -222,6 +349,7 @@ private class StreetScene {
     /**
      * Sizes the extension and colours it green when every check passes, red when one fails.
      * Each wedge gets the result of its own window's light line, so it can be green while another check fails.
+     * The 4 m and 20 m marks each show their own check too.
      */
     fun showExtension(depth: Double, storeys: Int) {
         if (shownExtension == depth to storeys) return
@@ -240,7 +368,27 @@ private class StreetScene {
             wedge.entity.enabled = result != null
             if (result != null) wedge.materials.forEach { it.setBaseColor(if (result.passes) PASS_LIGHT else FAIL_LIGHT) }
         }
+
+        val current = CheckMarks.forProposal(depth, storeys).associateBy { it.box.id }
+        marks.forEach { (id, entity) ->
+            val mark = current[id]
+            entity.enabled = mark != null
+            if (mark != null) {
+                entity.transform().apply {
+                    position = positionOf(mark.box)
+                    scaleVector = sizeOf(mark.box)
+                }
+            }
+        }
+        // The guide calls going over 4 m a concern, not a fail, so it shows amber.
+        paintMarks(DistanceCheck.DEPTH, if (assessment.depth.flagged) FLAG_LIGHT else PASS_LIGHT)
+        paintMarks(DistanceCheck.BACK_TO_BACK, if (assessment.backToBack?.passes == false) FAIL_LIGHT else PASS_LIGHT)
+        placeLabels(storeys)
         shownExtension = depth to storeys
+    }
+
+    private fun paintMarks(check: DistanceCheck, colour: Color4) {
+        markMaterials[check]?.forEach { it.setBaseColor(colour) }
     }
 
     fun destroy() {
@@ -251,6 +399,9 @@ private class StreetScene {
         handle = null
         extensionMaterial = null
         wedges = emptyList()
+        marks = emptyMap()
+        markMaterials = emptyMap()
+        labels.clear()
         pixelsToMetres = null
         scale = 0f
         shownExtension = null
@@ -345,6 +496,7 @@ private class StreetScene {
         BoxKind.OTHER_WINDOW -> Color4(0.45f, 0.55f, 0.65f, 1f)
         BoxKind.EXTENSION -> FAIL
         BoxKind.HANDLE -> Color4(0.95f, 0.95f, 0.95f, 1f)
+        BoxKind.CHECK_MARK -> PASS_LIGHT
     }
 
     private companion object {
@@ -352,6 +504,7 @@ private class StreetScene {
         val STOREYS = listOf(1, 2)
 
         val PASS_LIGHT = Color4(0.20f, 1.00f, 0.45f, 1f)
+        val FLAG_LIGHT = Color4(1.00f, 0.68f, 0.10f, 1f)
         val FAIL_LIGHT = Color4(1.00f, 0.22f, 0.18f, 1f)
         val PASS = Color4(0.12f, 0.70f, 0.32f, 1f)
         val FAIL = Color4(0.85f, 0.18f, 0.16f, 1f)

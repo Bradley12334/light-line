@@ -13,14 +13,14 @@ import lightline.rules.RearWall
  *
  * The house being extended has its rear wall along y = 0, facing north up the garden. The extension is 4 m wide
  * and starts at x = 0. Next door's kitchen window is 3.4 m to the west, and their bathroom window is closer.
- * The house behind is 27.6 m away, so the back to back distance shrinks as the extension gets deeper.
+ * The house behind is 25 m away, so a two storey extension deeper than 5 m leaves less than 20 m back to back.
  */
 object DemoStreet {
     const val START_DEPTH_METRES = 4.6
     const val MIN_DEPTH_METRES = 1.0
     const val MAX_DEPTH_METRES = 6.0
     const val EXTENSION_WIDTH_METRES = 4.0
-    const val HOUSE_BEHIND_METRES = 27.6
+    const val HOUSE_BEHIND_METRES = 25.0
 
     private val north = Vec2(0.0, 1.0)
 

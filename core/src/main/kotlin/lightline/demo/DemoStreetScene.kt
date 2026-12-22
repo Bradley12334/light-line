@@ -4,7 +4,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** What a box in the street model stands for. The headset app picks its colour from this. */
-enum class BoxKind { GROUND, ROAD, HOUSE, HOME_BEING_EXTENDED, HABITABLE_WINDOW, OTHER_WINDOW, EXTENSION, HANDLE }
+enum class BoxKind { GROUND, ROAD, HOUSE, HOME_BEING_EXTENDED, HABITABLE_WINDOW, OTHER_WINDOW, EXTENSION, HANDLE, CHECK_MARK }
 
 /**
  * One box in the street model, on the same plan as [DemoStreet]: x runs east, y runs north, in metres.
