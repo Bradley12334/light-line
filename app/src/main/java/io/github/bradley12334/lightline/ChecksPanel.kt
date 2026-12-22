@@ -102,8 +102,8 @@ fun ChecksPanel(modifier: Modifier = Modifier) {
             }
 
             Text(
-                text = "${guide.guide}, ${guide.date}. A screening check, not a planning decision.",
-                style = PicoTheme.typography.bodySmall,
+                text = "${guide.name} guide, ${guide.date}. A screening check, not a planning decision.",
+                style = PicoTheme.typography.bodyMedium,
                 maxLines = 1,
             )
         }
@@ -117,7 +117,7 @@ private fun CheckLine(line: SummaryLine, modifier: Modifier = Modifier) {
         Box(Modifier.size(12.dp).background(panelColours(line.outcome).first, CircleShape))
         Text(
             text = line.text,
-            style = PicoTheme.typography.bodyMedium,
+            style = PicoTheme.typography.bodyLarge,
             maxLines = 1,
             modifier = Modifier.padding(start = 8.dp),
         )
