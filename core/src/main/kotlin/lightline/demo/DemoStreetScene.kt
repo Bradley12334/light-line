@@ -4,7 +4,12 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** What a box in the street model stands for. The headset app picks its colour from this. */
-enum class BoxKind { GROUND, ROAD, HOUSE, HOME_BEING_EXTENDED, HABITABLE_WINDOW, OTHER_WINDOW, EXTENSION, HANDLE, CHECK_MARK }
+enum class BoxKind {
+    GROUND, ROAD, HOUSE, HOME_BEING_EXTENDED, HABITABLE_WINDOW, OTHER_WINDOW, EXTENSION, HANDLE, CHECK_MARK,
+
+    // Only in the life size view from next door's window.
+    ROOM_WALL, ROOM_FLOOR, WINDOW_FRAME, SKY,
+}
 
 /**
  * One box in the street model, on the same plan as [DemoStreet]: x runs east, y runs north, in metres.
@@ -49,7 +54,8 @@ object DemoStreetScene {
 
     private const val GROUND_THICKNESS = 0.2
     private const val ROAD_THICKNESS = 0.05
-    private const val WINDOW_WIDTH = 1.2
+    private const val HABITABLE_WINDOW_WIDTH = 1.8
+    private const val OTHER_WINDOW_WIDTH = 1.2
     private const val WINDOW_SILL = 0.15
     private const val WINDOW_HEIGHT = 1.2
     private const val WINDOW_DEPTH = 0.15
@@ -102,12 +108,13 @@ object DemoStreetScene {
         // Next door's rear windows, sticking out a little from the wall so they show.
         // Habitable rooms on the ground floor, the rest upstairs.
         DemoStreet.neighbourWindows.forEach { window ->
+            val width = if (window.habitable) HABITABLE_WINDOW_WIDTH else OTHER_WINDOW_WIDTH
             val sill = if (window.habitable) WINDOW_SILL + 0.85 else STOREY_HEIGHT_METRES + WINDOW_SILL + 0.85
             add(
                 SceneBox(
                     window.label,
                     if (window.habitable) BoxKind.HABITABLE_WINDOW else BoxKind.OTHER_WINDOW,
-                    window.midpoint.x - WINDOW_WIDTH / 2, window.midpoint.x + WINDOW_WIDTH / 2,
+                    window.midpoint.x - width / 2, window.midpoint.x + width / 2,
                     window.midpoint.y, window.midpoint.y + WINDOW_DEPTH,
                     sill, sill + WINDOW_HEIGHT,
                 ),
