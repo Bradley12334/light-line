@@ -1,0 +1,23 @@
+[
+  {
+    "id": "reading",
+    "council": "Reading Borough Council",
+    "title": "Design Guide to House Extensions",
+    "date": "March 2021",
+    "url": "https://images.reading.gov.uk/2019/12/Design-Guide-to-House-Extensions-SPD-adopted-March-2021.pdf"
+  },
+  {
+    "id": "kirklees",
+    "council": "Kirklees Council",
+    "title": "House Extensions and Alterations SPD",
+    "date": "June 2021",
+    "url": "https://www.kirklees.gov.uk/beta/planning-policy/pdf/house-extensions-alterations-spd.pdf"
+  },
+  {
+    "id": "sefton",
+    "council": "Sefton Council",
+    "title": "House Extensions SPD",
+    "date": "May 2023",
+    "url": "https://sefton.gov.uk/media/7543/houseextensionsspd-2023.pdf"
+  }
+]
