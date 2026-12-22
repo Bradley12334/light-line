@@ -148,6 +148,9 @@ private const val PANEL_TURN_DEGREES = 17f
 private const val PANEL_METRES_PER_DP = 0.0015f
 private const val PANEL_WIDTH_DP = 600
 
+/** How far to the right of straight out you look at the start, so the extension is in view without turning. */
+private const val START_TURN_DEGREES = 15f
+
 /**
  * Standing at next door's kitchen window at life size.
  *
@@ -187,16 +190,16 @@ fun NextDoorStage() {
         initial = { content, attachments ->
             scene.build()
             scene.show(StreetState.shownDepth, StreetState.storeys)
-            scene.root?.let { root ->
+            scene.owner?.let { owner ->
                 attachments.entity(PANEL)?.let { panel ->
-                    root.addChild(panel)
+                    owner.addChild(panel)
                     val transform = panel.components.get<TransformComponent>()
                         ?: TransformComponent().also { panel.components.set(it) }
                     transform.position = Vector3(-PANEL_LEFT, PANEL_HEIGHT, -PANEL_AHEAD)
                     // Turned a little to face you.
                     transform.eulerAngles = EulerAngles(0f, PANEL_TURN_DEGREES, 0f)
                 }
-                content.addEntity(root)
+                content.addEntity(owner)
             }
         },
         update = { _, _ ->
@@ -261,7 +264,8 @@ private fun NextDoorPanel(onBack: () -> Unit) {
 
 /** Owns the life size view's entities, meshes and materials for as long as it is open. */
 private class NextDoorScene {
-    var root: Entity? = null
+    /** Everything hangs off this. It isn't turned, so the panel can be placed in front of you. */
+    var owner: Entity? = null
         private set
 
     private class DrawnLight(val storeys: Int, val entity: Entity, val materials: List<UnlitMaterial>)
@@ -272,7 +276,7 @@ private class NextDoorScene {
     private var shown: Pair<Double, Int>? = null
 
     fun build() {
-        if (root != null) return
+        if (owner != null) return
         // Each box is drawn as three pairs of faces, a different shade for each direction. That keeps corners and
         // edges clear without depending on any lighting, which a Stage starts without.
         val faces = Faces.entries.associateWith { meshOf(it.points, it.triangles, "faces ${it.name}") }
@@ -288,7 +292,13 @@ private class NextDoorScene {
             return entity
         }
 
-        val root = Entity().apply { setName("next door") }
+        val owner = Entity().apply { setName("next door owner") }
+        // Turned round your feet, so you start off looking a little towards the extension.
+        val root = Entity().apply {
+            setName("next door")
+            transform().eulerAngles = EulerAngles(0f, START_TURN_DEGREES, 0f)
+        }
+        owner.addChild(root)
         // One flat colour, so you can't tell the sky is a box.
         val sky = plain(streetColour(BoxKind.SKY))
         root.addChild(Entity().apply {
@@ -324,7 +334,7 @@ private class NextDoorScene {
             DrawnLight(storeys, entity, listOf(glow, line))
         }
 
-        this.root = root
+        this.owner = owner
         this.extension = extension
         this.crossing = crossing
         Log.i(TAG, "Next door built: ${NextDoorView.outside.size} boxes outside, ${NextDoorView.room.size} in the room")
@@ -332,7 +342,7 @@ private class NextDoorScene {
 
     /** Sizes the extension, and shows how much of it is past the light line. */
     fun show(depth: Double, storeys: Int) {
-        if (root == null || shown == depth to storeys) return
+        if (owner == null || shown == depth to storeys) return
         extension?.place(DemoStreetScene.extension(depth, storeys))
 
         val assessment = DemoStreet.assess(depth, storeys)
@@ -355,8 +365,8 @@ private class NextDoorScene {
     }
 
     fun destroy() {
-        root?.destroy()
-        root = null
+        owner?.destroy()
+        owner = null
         extension = null
         crossing = null
         lights = emptyList()
@@ -373,7 +383,7 @@ private class NextDoorScene {
         }
     }
 
-    /** Plan to life size space: you are the origin, east is to your right (+X) and north is straight ahead (-Z). */
+    /** Plan to life size space, before the turn: you are the origin, east is right (+X) and north is ahead (-Z). */
     private fun at(x: Double, y: Double, height: Double) = Vector3(
         (x - NextDoorView.standing.x).toFloat(),
         height.toFloat(),
