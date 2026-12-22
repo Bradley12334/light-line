@@ -6,8 +6,12 @@ spatialBom = "6.3.4"
 coreKtx = "1.13.0"
 lifecycle = "2.8.7"
 junit-jupiter-engine = "5.12.1"
+anthropic = "3.26.0"
+pdfbox = "3.0.8"
 
 [libraries]
+anthropic-java = { module = "com.anthropic:anthropic-java", version.ref = "anthropic" }
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
 spatial-bom = { group = "com.pico.spatial", name = "bom", version.ref = "spatialBom" }

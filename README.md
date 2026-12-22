@@ -25,11 +25,28 @@ Habitable rooms are kitchens, living rooms, dining rooms and bedrooms. Bathrooms
 * No open data has the positions of the windows next door, so the user places them. The result is a screening check, not a planning decision.
 * For each window it works out how far the extension reaches past the line, measured straight out from the window. For a normal rear extension, that is how much depth would need to come off to pass.
 
+## The rulebook reader
+
+`reader` is a command line tool that turns a council's design guide into a rule pack. It runs on a computer, not in the headset.
+
+1. It takes the words out of the PDF, page by page.
+2. Claude Haiku 5.5 lists the guide's figures for rear extensions: light line angles, depths and distances. Each one comes with the quote that proves it.
+3. Plain Kotlin code in `core` looks for every quote in the PDF. If one word, number or punctuation mark differs, the rule is dropped. It is also dropped if its figure isn't in the quote. Only layout is ignored, such as line breaks, spacing and the style of quote marks and dashes.
+
+This proves the words and figures come from the guide. It doesn't prove the model understood them, so each rule still needs a person to read it beside its quote.
+
+The first three guides are Reading (March 2021), Kirklees (June 2021) and Sefton (May 2023). The PDFs are the councils' copyright, so they aren't in this repo. Rule packs keep only short quotes, with the page and a link.
+
+On a Mac this downloads the guides, asks for an Anthropic API key, and saves the packs. A run can't spend more than 10 cents.
+
+    curl -fsSL https://raw.githubusercontent.com/Bradley12334/light-line/main/tools/mac/read-guides.sh | bash
+
 ## Build and test
 
 You need Java 17 or newer. Android Studio comes with one.
 
     ./gradlew :core:test           # the rules tests
+    ./gradlew :reader:test         # the rulebook reader's tests, which never call the API
     ./gradlew :app:assembleDebug   # the PICO app
 
 To run the app, open the project in Android Studio with the PICO Spatial plugin and start a PICO emulator.
@@ -45,7 +62,7 @@ The build setup follows PICO's official Spatial SDK samples (Apache License 2.0)
 
 ## Status
 
-Started on 18 December 2026. Done: the rules engine, the checks panel, the street of box houses in a 3D volume, dragging the extension in the street, the light lines drawn as wedges, the 4 m and 20 m checks drawn in the street, and the life size view from the neighbour's window. Next: a rulebook reader that turns council guides into rules.
+Started on 18 December 2026. Done: the rules engine, the checks panel, the street of box houses in a 3D volume, dragging the extension in the street, the light lines drawn as wedges, the 4 m and 20 m checks drawn in the street, and the life size view from the neighbour's window. The rulebook reader is built. Next: read the three guides with it, then use the rule packs in the app.
 
 ## Licence
 

@@ -13,5 +13,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Run the rules tests and build the PICO app
-        run: ./gradlew :core:test :app:assembleDebug --no-daemon
+      - name: Run the rules and reader tests and build the PICO app
+        run: ./gradlew :core:test :reader:test :app:assembleDebug --no-daemon
+      - name: Build the reader the way read-guides.sh does
+        run: ./gradlew -q :reader:installDist -PwithoutApp=true --no-daemon

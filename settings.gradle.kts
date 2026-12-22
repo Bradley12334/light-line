@@ -25,5 +25,8 @@ dependencyResolutionManagement {
 rootProject.name = "light-line"
 
 // core: the planning rules engine, plain Kotlin
+// reader: turns council guides into rule packs, runs on a computer
 // app: the PICO headset app, built on core
-include("core", "app")
+include("core", "reader")
+// The reader needs no Android tools, so -PwithoutApp=true leaves the app out
+if (!providers.gradleProperty("withoutApp").isPresent) include("app")
