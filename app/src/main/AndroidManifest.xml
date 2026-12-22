@@ -29,7 +29,7 @@
             <!-- Starting size, width x height x depth -->
             <meta-data
                 android:name="pico.spatial.windowcontainer.defaultsize"
-                android:value="900x450x480" />
+                android:value="900x550x480" />
             <meta-data
                 android:name="pico.spatial.windowcontainer.defaultsize.unit"
                 android:value="dp" />

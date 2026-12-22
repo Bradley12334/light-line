@@ -18,7 +18,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.PicoTheme
@@ -55,58 +57,65 @@ fun ChecksPanel(modifier: Modifier = Modifier) {
     val shownDepth = StreetState.shownDepth
     val assessment = remember(guide, shownDepth, storeys) { DemoStreet.assess(guide, shownDepth, storeys) }
 
-    // Kept short, so the street underneath is in view at the same time.
-    Row(
+    // Every size here is for reading from where the app opens, where the whole window is under half the view's width.
+    Column(
         modifier = modifier
             .background(PanelBackground, RoundedCornerShape(28.dp))
             .padding(horizontal = 24.dp, vertical = 18.dp),
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Text(text = "Light Line", style = PicoTheme.typography.titleLarge)
-            CouncilDialKnob()
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(text = "Light Line", style = PicoTheme.typography.titleLarge, fontSize = 24.sp, lineHeight = 28.sp)
+                CouncilDialKnob()
+            }
+
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Badge(
+                        text = when (assessment.outcome) {
+                            CheckOutcome.FAIL -> "Fails a check"
+                            CheckOutcome.FLAG -> "Needs justifying"
+                            CheckOutcome.PASS -> "Passes every check"
+                            CheckOutcome.NOT_TESTED -> "Nothing to test"
+                        },
+                        outcome = assessment.outcome,
+                        fontSize = 20.sp,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    VisitButton()
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Depth ${String.format(Locale.UK, "%.1f", shownDepth)} m",
+                        style = PicoTheme.typography.titleMedium,
+                        fontSize = 22.sp,
+                        lineHeight = 28.sp,
+                        maxLines = 1,
+                        modifier = Modifier.width(150.dp),
+                    )
+                    DepthSlider(Modifier.weight(1f))
+                }
+                StoreyPicker(Modifier.width(400.dp), fontSize = 20.sp)
+            }
         }
 
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Badge(
-                    text = when (assessment.outcome) {
-                        CheckOutcome.FAIL -> "Fails a check"
-                        CheckOutcome.FLAG -> "Needs justifying"
-                        CheckOutcome.PASS -> "Passes every check"
-                        CheckOutcome.NOT_TESTED -> "Nothing to test"
-                    },
-                    outcome = assessment.outcome,
-                )
-                Spacer(Modifier.weight(1f))
-                VisitButton()
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Depth ${String.format(Locale.UK, "%.1f", shownDepth)} m",
-                    style = PicoTheme.typography.titleMedium,
-                    modifier = Modifier.width(112.dp),
-                )
-                DepthSlider(Modifier.weight(1f))
-                StoreyPicker(Modifier.padding(start = 16.dp).width(260.dp))
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                assessment.summaryLines().chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        pair.forEach { CheckLine(it, Modifier.weight(1f)) }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                    }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            assessment.summaryLines().chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    pair.forEach { CheckLine(it, Modifier.weight(1f)) }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-
-            Text(
-                text = "${guide.name} guide, ${guide.date}. A screening check, not a planning decision.",
-                style = PicoTheme.typography.bodyMedium,
-                maxLines = 1,
-            )
         }
+
+        Text(
+            text = "${guide.name} guide, ${guide.date}. A screening check, not a planning decision.",
+            style = PicoTheme.typography.bodyMedium,
+            fontSize = 18.sp,
+            lineHeight = 22.sp,
+            maxLines = 1,
+        )
     }
 }
 
@@ -114,10 +123,12 @@ fun ChecksPanel(modifier: Modifier = Modifier) {
 @Composable
 private fun CheckLine(line: SummaryLine, modifier: Modifier = Modifier) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(12.dp).background(panelColours(line.outcome).first, CircleShape))
+        Box(Modifier.size(14.dp).background(panelColours(line.outcome).first, CircleShape))
         Text(
             text = line.text,
             style = PicoTheme.typography.bodyLarge,
+            fontSize = 22.sp,
+            lineHeight = 28.sp,
             maxLines = 1,
             modifier = Modifier.padding(start = 8.dp),
         )
@@ -133,17 +144,17 @@ private fun VisitButton() {
         onClick = { if (inside) NextDoorVisit.leave(context) else NextDoorVisit.enter(context) },
         size = ButtonDefaults.Small,
     ) {
-        Text(text = if (inside) "Back to the street" else "See it from next door")
+        Text(text = if (inside) "Back to the street" else "See it from next door", fontSize = 20.sp, maxLines = 1)
     }
 }
 
 /** Single or two storey. Shared by both panels. */
 @Composable
-internal fun StoreyPicker(modifier: Modifier = Modifier) {
+internal fun StoreyPicker(modifier: Modifier = Modifier, fontSize: TextUnit = TextUnit.Unspecified) {
     SegmentControl(modifier = modifier.height(48.dp)) {
         listOf(1 to "Single storey", 2 to "Two storey").forEach { (count, label) ->
             SegmentItem(
-                title = { Text(text = label) },
+                title = { Text(text = label, fontSize = fontSize) },
                 selected = StreetState.storeys == count,
                 modifier = Modifier.height(40.dp),
                 onClick = { StreetState.storeys = count },
@@ -181,13 +192,13 @@ private fun panelColours(outcome: CheckOutcome): Pair<Color, Color> = when (outc
 }
 
 @Composable
-internal fun Badge(text: String, outcome: CheckOutcome) {
+internal fun Badge(text: String, outcome: CheckOutcome, fontSize: TextUnit = TextUnit.Unspecified) {
     val (background, words) = panelColours(outcome)
     Box(
         modifier = Modifier
             .background(background, RoundedCornerShape(12.dp))
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        Text(text = text, color = words, style = PicoTheme.typography.titleMedium)
+        Text(text = text, color = words, style = PicoTheme.typography.titleMedium, fontSize = fontSize, maxLines = 1)
     }
 }

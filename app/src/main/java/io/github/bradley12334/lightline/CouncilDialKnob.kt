@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
 import kotlin.math.cos
@@ -33,9 +34,9 @@ import lightline.rules.CouncilGuides
 
 private const val TAG = "LightLineDial"
 
-private val DIAL_WIDTH = 220.dp
-private val DIAL_HEIGHT = 122.dp
-private val KNOB = 88.dp
+private val DIAL_WIDTH = 300.dp
+private val DIAL_HEIGHT = 144.dp
+private val KNOB = 104.dp
 
 /** Too close to the knob's middle to tell which way a hand is pointing. */
 private val DEAD_ZONE = 12.dp
@@ -66,8 +67,8 @@ fun CouncilDialKnob(modifier: Modifier = Modifier) {
         CouncilGuides.all.forEachIndexed { stop, guide ->
             // The names sit where the pointer stops: left, top and right.
             val place = when {
-                dial.angleOf(stop) < 0 -> Modifier.align(Alignment.TopStart).padding(top = 28.dp)
-                dial.angleOf(stop) > 0 -> Modifier.align(Alignment.TopEnd).padding(top = 28.dp)
+                dial.angleOf(stop) < 0 -> Modifier.align(Alignment.TopStart).padding(top = 34.dp)
+                dial.angleOf(stop) > 0 -> Modifier.align(Alignment.TopEnd).padding(top = 34.dp)
                 else -> Modifier.align(Alignment.TopCenter)
             }
             Box(
@@ -81,6 +82,8 @@ fun CouncilDialKnob(modifier: Modifier = Modifier) {
                     text = guide.name,
                     color = if (stop == chosen) Color.White else ChosenName,
                     style = PicoTheme.typography.titleMedium,
+                    fontSize = 22.sp,
+                    lineHeight = 28.sp,
                     maxLines = 1,
                 )
             }

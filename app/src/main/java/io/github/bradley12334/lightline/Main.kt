@@ -28,12 +28,12 @@ fun mainApp(scope: SpatialAppScope) =
             PicoTheme {
                 Column(
                     modifier = Modifier
-                        .windowConstraints(minWidth = 900.dp, minHeight = 450.dp, minDepth = 480.dp)
+                        .windowConstraints(minWidth = 900.dp, minHeight = 550.dp, minDepth = 480.dp)
                         .fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     // Flat content sits on the back of a volume. This brings the panel forward to the middle.
-                    ChecksPanel(Modifier.fillMaxWidth().height(244.dp).offset(z = 240.dp))
+                    ChecksPanel(Modifier.fillMaxWidth().height(336.dp).offset(z = 240.dp))
                     // The model isn't needed while you are standing in the real size one.
                     if (!NextDoorVisit.inside) StreetVolume(Modifier.weight(1f).padding(horizontal = STREET_SIDE_MARGIN))
                 }
