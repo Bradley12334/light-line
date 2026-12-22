@@ -33,6 +33,8 @@ import lightline.rules.ReadingSpd
 internal val PanelBackground = Color(0xFFE4E4E1)
 private val PassGreen = Color(0xFF1E8E4E)
 private val FailRed = Color(0xFFC62828)
+private val SliderTrack = Color(0xFFB4B7BB)
+private val SliderDone = Color(0xFF4A4F57)
 
 /**
  * The checks panel. Pick single or two storey, drag the depth here or in the street, and every Reading check
@@ -43,7 +45,6 @@ private val FailRed = Color(0xFFC62828)
 fun ChecksPanel(modifier: Modifier = Modifier) {
     // The proposal is shared with the street, so the 3D extension follows the slider.
     val storeys = StreetState.storeys
-    val depth = StreetState.depth
     // The handle glides freely. The label and the checks use the depth rounded to 0.1 m,
     // so the checks only rerun when that rounded figure changes.
     val shownDepth = StreetState.shownDepth
@@ -73,13 +74,7 @@ fun ChecksPanel(modifier: Modifier = Modifier) {
                 style = PicoTheme.typography.titleMedium,
                 modifier = Modifier.width(120.dp),
             )
-            Slider(
-                value = depth,
-                onValueChange = { StreetState.depth = it },
-                modifier = Modifier.width(380.dp).height(32.dp),
-                valueRange = DemoStreet.MIN_DEPTH_METRES.toFloat()..DemoStreet.MAX_DEPTH_METRES.toFloat(),
-                sliderSpec = SliderDefaults.Small,
-            )
+            DepthSlider(Modifier.width(380.dp))
             Text(
                 text = "or pull the white handle in the street",
                 style = PicoTheme.typography.bodyMedium,
@@ -132,6 +127,26 @@ internal fun StoreyPicker(modifier: Modifier = Modifier) {
             )
         }
     }
+}
+
+/** Shared by both panels. PICO's own slider colours are for dark glass and hardly show on these light panels. */
+@Composable
+internal fun DepthSlider(modifier: Modifier = Modifier) {
+    Slider(
+        value = StreetState.depth,
+        onValueChange = { StreetState.depth = it },
+        modifier = modifier.height(32.dp),
+        valueRange = DemoStreet.MIN_DEPTH_METRES.toFloat()..DemoStreet.MAX_DEPTH_METRES.toFloat(),
+        sliderSpec = SliderDefaults.Small,
+        colors = SliderDefaults.sliderColors(
+            trackColor = SliderTrack,
+            progressColor = SliderDone,
+            progressHighColor = SliderDone,
+            thumbColor = Color.White,
+            thumbHighColor = Color.White,
+            segmentDotColor = SliderDone,
+        ),
+    )
 }
 
 @Composable
