@@ -6,7 +6,8 @@ import lightline.rulebook.RuleKind
  * What the guide says on one page about a rule, ready to show in the app.
  *
  * Each quote keeps its own quotation marks, because the guide may have more words between them. An ellipsis marks a
- * quote that starts or stops part way through a sentence. Nothing else is added to the council's words.
+ * quote that starts or stops part way through a sentence. A raised "o" used as a degree sign, which a PDF stores as
+ * "45o", is shown as "45°". Nothing else in the council's words is changed.
  */
 data class CouncilPassage(
     val pdfPage: Int,
@@ -32,7 +33,10 @@ val CouncilRule.place: String
         else -> "paragraph $paragraph"
     }
 
-private fun quoted(words: String): String {
+private val RAISED_O = Regex("""(?<=\d)o\b""")
+
+private fun quoted(asStored: String): String {
+    val words = asStored.replace(RAISED_O, "°")
     val before = if (words.first().isLowerCase()) "… " else ""
     val after = if (words.last() in ".:;") "" else " …"
     return "“$before$words$after”"

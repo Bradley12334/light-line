@@ -11,7 +11,7 @@
     "Up to 3 m past the line for two storeys (Annex 1): now marked so that it only applies when next door already has a single storey extension.",
     "7 m from windows to the boundary (3.8): now for two storeys, plus 3 m for each storey above that. Haiku gave a flat 7 m to one, two and three storeys. The paragraph is in the section on two storey extensions, and its drawing shows 7 m on a two storey one.",
     "12 m to a blank wall (3.8): the extra 3 m for each storey above two was missing.",
-    "Quotes put in the order of the guide. Added to Haiku's in 3.8: the extra 3 m for each storey, and what the council does when the distance isn't met."
+    "Quotes put in the order of the guide. The sentence about where the line starts now runs to its end. Its 45o is how the PDF stores a raised o used as a degree sign, and the app shows it as 45°. Added to Haiku's in 3.8: the extra 3 m for each storey, and what the council does when the distance isn't met."
   ],
   "rules": [
     {
@@ -31,7 +31,7 @@
       "quotes": [
         {
           "pdf_page": 26,
-          "text": "A line will be drawn from the point of this window closest to the proposed extension at"
+          "text": "A line will be drawn from the point of this window closest to the proposed extension at a 45o angle (see below)."
         },
         {
           "pdf_page": 28,
@@ -61,7 +61,7 @@
       "quotes": [
         {
           "pdf_page": 26,
-          "text": "A line will be drawn from the point of this window closest to the proposed extension at"
+          "text": "A line will be drawn from the point of this window closest to the proposed extension at a 45o angle (see below)."
         },
         {
           "pdf_page": 29,
@@ -87,7 +87,7 @@
       "quotes": [
         {
           "pdf_page": 26,
-          "text": "A line will be drawn from the point of this window closest to the proposed extension at"
+          "text": "A line will be drawn from the point of this window closest to the proposed extension at a 45o angle (see below)."
         },
         {
           "pdf_page": 30,

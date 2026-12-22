@@ -19,7 +19,7 @@ class CouncilWordsTest {
         for (guide in CouncilGuides.all) for (rule in guide.rules) {
             val passages = rule.passages()
             for (quote in rule.quotes) {
-                assertTrue(quote.text in passages.single { it.pdfPage == quote.pdfPage }.text, quote.text)
+                assertTrue(quote.text.replace("45o", "45°") in passages.single { it.pdfPage == quote.pdfPage }.text, quote.text)
             }
             val figure = rule.value.toString().removeSuffix(".0")
             assertTrue(highlighted(rule).any { it.startsWith(figure) }, "${guide.name} ${rule.paragraph} $figure")
@@ -35,7 +35,7 @@ class CouncilWordsTest {
         assertEquals(listOf("3 metres"), highlighted(rule(CouncilGuides.kirklees, RuleKind.MAX_DEPTH, 1)))
         assertEquals(listOf("1.5 metre"), highlighted(rule(CouncilGuides.kirklees, RuleKind.MIN_DISTANCE, 2, DistanceKind.SIDE_TO_BOUNDARY)))
         // The 3 m past the line is part of this rule
-        assertEquals(listOf("45-Degree", "3m"), highlighted(rule(CouncilGuides.sefton, RuleKind.LIGHT_LINE, 1)))
+        assertEquals(listOf("45°", "45-Degree", "3m"), highlighted(rule(CouncilGuides.sefton, RuleKind.LIGHT_LINE, 1)))
     }
 
     @Test
