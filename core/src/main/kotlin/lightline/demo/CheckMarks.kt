@@ -1,0 +1,106 @@
+package lightline.demo
+
+import lightline.rules.Assessment
+import lightline.rules.ReadingSpd
+import java.util.Locale
+
+/** The two distance checks that are drawn in the street. The light lines are drawn by [LightWedge]. */
+enum class DistanceCheck { DEPTH, BACK_TO_BACK }
+
+/** One piece of a distance check's drawing. A [glow] is a see through patch, the rest are solid lines. */
+data class CheckMark(val check: DistanceCheck, val box: SceneBox, val glow: Boolean = false)
+
+/**
+ * The 4 m depth guide and the 20 m back to back minimum, as boxes to draw in the street.
+ *
+ * The 4 m guide is a frame the extension passes through when it gets too deep. The 20 m minimum is a strip of
+ * garden, measured back from the house behind, that a two storey extension has to stay out of. A line from the
+ * extension to that house shows the distance being measured.
+ */
+object CheckMarks {
+    private const val LINE = 0.16
+    private const val FRAME_GAP = 0.2
+    private const val STRIP_OVERHANG = 0.4
+
+    // Above the light wedge's glow, so the two patches don't flicker through each other.
+    private const val STRIP_BOTTOM = 0.16
+    private const val STRIP_TOP = 0.22
+    private const val MEASURE_HEIGHT = 3.5
+
+    /** The marks for one proposal. The ids stay the same from one depth to the next, so the app can move them. */
+    fun forProposal(depthMetres: Double, storeys: Int): List<CheckMark> = buildList {
+        addAll(depthFrame(storeys))
+        ReadingSpd.minimumBackToBackMetres(storeys)?.let { addAll(backToBack(depthMetres, it)) }
+    }
+
+    private fun depthFrame(storeys: Int): List<CheckMark> {
+        val y = ReadingSpd.DEPTH_FLAG_METRES
+        val west = -FRAME_GAP
+        val east = DemoStreet.EXTENSION_WIDTH_METRES + FRAME_GAP
+        val top = storeys * DemoStreetScene.STOREY_HEIGHT_METRES + FRAME_GAP
+        fun piece(id: String, minX: Double, maxX: Double, bottom: Double, top: Double) =
+            CheckMark(DistanceCheck.DEPTH, box("depth guide $id", minX, maxX, y - LINE / 2, y + LINE / 2, bottom, top))
+        return listOf(
+            piece("near post", west - LINE, west, 0.0, top),
+            piece("far post", east, east + LINE, 0.0, top),
+            piece("top", west - LINE, east + LINE, top, top + LINE),
+            piece("ground line", west, east, 0.0, LINE),
+        )
+    }
+
+    private fun backToBack(depthMetres: Double, minimumMetres: Double): List<CheckMark> {
+        val behind = DemoStreet.HOUSE_BEHIND_METRES
+        val limit = behind - minimumMetres
+        val east = DemoStreetScene.HOUSE_WIDTH_METRES
+        val centre = DemoStreet.EXTENSION_WIDTH_METRES / 2
+        fun mark(id: String, box: SceneBox, glow: Boolean = false) =
+            CheckMark(DistanceCheck.BACK_TO_BACK, box.copy(id = "back to back $id"), glow)
+        return listOf(
+            mark("strip", box("", 0.0, east, limit, behind, STRIP_BOTTOM, STRIP_TOP), glow = true),
+            mark("limit", box("", -STRIP_OVERHANG, east + STRIP_OVERHANG, limit, limit + LINE, STRIP_BOTTOM, STRIP_TOP + LINE)),
+            mark(
+                "distance",
+                box("", centre - LINE / 2, centre + LINE / 2, depthMetres, behind, MEASURE_HEIGHT, MEASURE_HEIGHT + LINE),
+            ),
+        )
+    }
+
+    private fun box(id: String, minX: Double, maxX: Double, minY: Double, maxY: Double, bottom: Double, top: Double) =
+        SceneBox(id, BoxKind.CHECK_MARK, minX, maxX, minY, maxY, bottom, top)
+}
+
+/** How a check came out. [FLAG] is the 4 m guide, which needs justifying but isn't a fail. */
+enum class CheckOutcome { PASS, FLAG, FAIL, NOT_TESTED }
+
+/** The words on one of the labels floating in the street. Kept to one short line, as the panel has the detail. */
+data class CheckLabel(val text: String, val outcome: CheckOutcome) {
+    companion object {
+        fun lightLine(assessment: Assessment): CheckLabel {
+            // The demo street has one habitable window. With more, the label shows the worst one.
+            val result = assessment.lightLines.maxByOrNull { it.overshootMetres }
+                ?: return CheckLabel("No window to test", CheckOutcome.NOT_TESTED)
+            val line = "${result.angleFromWallDegrees.toInt()}° line"
+            return if (result.passes) {
+                CheckLabel("$line clear", CheckOutcome.PASS)
+            } else {
+                CheckLabel("$line crossed", CheckOutcome.FAIL)
+            }
+        }
+
+        fun depth(assessment: Assessment): CheckLabel = CheckLabel(
+            "${metres(assessment.depth.depthMetres)} deep",
+            if (assessment.depth.flagged) CheckOutcome.FLAG else CheckOutcome.PASS,
+        )
+
+        fun backToBack(assessment: Assessment): CheckLabel = CheckLabel(
+            "${metres(DemoStreet.HOUSE_BEHIND_METRES - assessment.depth.depthMetres)} apart",
+            when (assessment.backToBack?.passes) {
+                true -> CheckOutcome.PASS
+                false -> CheckOutcome.FAIL
+                null -> CheckOutcome.NOT_TESTED
+            },
+        )
+
+        private fun metres(value: Double) = String.format(Locale.UK, "%.1f m", value)
+    }
+}

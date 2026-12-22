@@ -1,43 +1,39 @@
 package io.github.bradley12334.lightline
 
-import android.util.Log
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.foundation.dsl.DefaultWindowContainer
-import com.pico.spatial.ui.foundation.dsl.Form
-import com.pico.spatial.ui.foundation.dsl.Placement
 import com.pico.spatial.ui.foundation.dsl.SpatialAppScope
-import com.pico.spatial.ui.foundation.dsl.WindowContainer
-import com.pico.spatial.ui.foundation.dsl.WindowContainerSize
-import com.pico.spatial.ui.platform.LengthUnit
+import com.pico.spatial.ui.foundation.layout.offset
 
-/** The id of the checks window, as set in AndroidManifest.xml. */
-private const val CHECKS_WINDOW_ID = "Default"
-
-/** The app's windows: the checks panel, and the street volume that opens beside it. */
+/**
+ * The app's one window: a 3D volume with the checks panel standing over the street.
+ *
+ * They share a window because PICO decides where a second window opens and how big it looks, and it put the street
+ * out of view. Here the two always keep the same size and place next to each other. The volume's size is set in
+ * AndroidManifest.xml.
+ */
 fun mainApp(scope: SpatialAppScope) =
     with(scope) {
         DefaultWindowContainer {
             PicoTheme {
-                ChecksWindow(Modifier.windowConstraints(minWidth = 960.dp, minHeight = 640.dp))
+                Column(
+                    modifier = Modifier
+                        .windowConstraints(minWidth = 900.dp, minHeight = 430.dp, minDepth = 480.dp)
+                        .fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // Flat content sits on the back of a volume. This brings the panel forward to the middle.
+                    ChecksPanel(Modifier.fillMaxWidth().height(230.dp).offset(z = 240.dp))
+                    StreetVolume(Modifier.weight(1f).padding(horizontal = STREET_SIDE_MARGIN))
+                }
             }
-        }
-
-        // A 3D volume for the street model. The street is about 50 m by 27 m, so this is roughly 1:60.
-        WindowContainer(
-            id = STREET_VOLUME_ID,
-            form = Form.Volumetric,
-            defaultSize = WindowContainerSize(width = 0.9f, height = 0.35f, depth = 0.55f, unit = LengthUnit.Meters),
-            // No frosted glass: left on, it draws a blank white wall across the back of the volume.
-            enableMaterialBackground = false,
-            // Ask to start just to the right of the checks window. The headset may place it elsewhere.
-            placement = {
-                Log.i("LightLineStreet", "Placing the street. Open windows: ${containers.map { it.id }}")
-                containers.firstOrNull { it.id == CHECKS_WINDOW_ID }?.let { Placement.right(it, offset = 24.dp) }
-                    ?: Placement.none()
-            },
-        ) {
-            StreetVolume()
         }
     }

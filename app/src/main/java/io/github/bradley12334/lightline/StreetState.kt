@@ -8,8 +8,7 @@ import kotlin.math.roundToInt
 import lightline.demo.DemoStreet
 
 /**
- * The proposal both windows show: the checks window changes it and the street volume draws it.
- * Each window is its own activity in the same app process, so the state lives here, outside either one.
+ * The proposal the panel and the street both show. Either one can change it, and the other follows.
  */
 object StreetState {
     var storeys by mutableIntStateOf(2)
