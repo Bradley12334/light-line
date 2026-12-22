@@ -58,6 +58,7 @@ import com.pico.spatial.ui.platform.containers.restoreWindowContainer
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -94,6 +95,7 @@ object NextDoorVisit {
     private const val AWAY_TRIES = 15
 
     private var busy = false
+    private var puttingAway: Job? = null
 
     // Not tied to either window, so closing one can't stop the job half way.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -111,6 +113,8 @@ object NextDoorVisit {
 
     fun leave(context: Context) {
         val app = context.applicationContext
+        // Otherwise a late try could put the window away again just as you go back to it.
+        puttingAway?.cancel()
         scope.launch {
             // PICO only lets a window be brought back while the Stage is still open, so this comes first.
             Log.i(TAG, "Bringing the main window back: ${app.restoreWindowContainer(MAIN_WINDOW_ID)}")
@@ -122,7 +126,7 @@ object NextDoorVisit {
     fun arrived(context: Context) {
         inside = true
         val app = context.applicationContext
-        scope.launch {
+        puttingAway = scope.launch {
             // It only works once PICO counts the Stage as open, which can be a moment after this view starts.
             // If it never does, the window stays, showing only the checks panel with its button back.
             var away = false
@@ -137,6 +141,7 @@ object NextDoorVisit {
 
     fun left(context: Context) {
         inside = false
+        puttingAway?.cancel()
         // Covers the headset closing the view instead of our button. It does nothing if the window is already back.
         context.applicationContext.restoreWindowContainer(MAIN_WINDOW_ID)
     }
@@ -198,9 +203,7 @@ fun NextDoorStage() {
     var ready by remember { mutableStateOf(false) }
     LaunchedEffect(ready, recentres) {
         if (!ready) return@LaunchedEffect
-        val opening = findOpeningPose(scene)
-        Log.i(TAG, if (opening == null) "No head position, so using the middle of the room" else "Opening at $opening")
-        scene.openAt(opening)
+        openWhereYouAre(scene)
     }
 
     // No size is set, as in PICO's own Stage sample.
@@ -215,16 +218,7 @@ fun NextDoorStage() {
         initial = { content, attachments ->
             scene.build()
             scene.show(StreetState.shownDepth, StreetState.storeys)
-            scene.owner?.let { owner ->
-                attachments.entity(PANEL)?.let { panel ->
-                    owner.addChild(panel)
-                    val transform = panel.components.get<TransformComponent>()
-                        ?: TransformComponent().also { panel.components.set(it) }
-                    transform.position = Vector3(-PANEL_LEFT, PANEL_HEIGHT, -PANEL_AHEAD)
-                    // Turned a little to face you.
-                    transform.eulerAngles = EulerAngles(0f, PANEL_TURN_DEGREES, 0f)
-                }
-            }
+            scene.panel = attachments.entity(PANEL)
             scene.room?.let { content.addEntity(it) }
             ready = true
         },
@@ -237,30 +231,50 @@ fun NextDoorStage() {
 
 private const val PANEL = "next door panel"
 
-private const val HEAD_TRIES = 30
+/** How often the headset is asked where your head is, and for how many tries in all, which is 15 seconds. */
 private const val HEAD_WAIT_MS = 50L
+private const val HEAD_TRIES = 300
+
+/** With no answer after this many tries, 3 seconds, the view is shown anyway and moved to you once there is one. */
+private const val SHOW_ANYWAY_TRIES = 60
+
+/** Once readings arrive, how many to wait for a steady one before using the latest. */
+private const val SETTLE_TRIES = 30
 
 /**
- * Where your head is, once two readings in a row agree, so a reading from before PICO settles isn't used.
- * Null if the headset doesn't say within a second and a half.
+ * Finds where your head is and opens the view there. It waits until two readings in a row agree, so one from before
+ * PICO settles isn't used. The headset may only start answering a moment after the Stage opens.
  */
-private suspend fun findOpeningPose(scene: NextDoorScene): OpeningPose? {
+private suspend fun openWhereYouAre(scene: NextDoorScene) {
     val headset = HMDTrackingProvider()
+    // What the SDK holds until the first real reading replaces it.
+    val nothingYet = headset.latestData
     try {
         headset.start()
         var last: OpeningPose? = null
-        repeat(HEAD_TRIES) {
+        var readings = 0
+        for (attempt in 1..HEAD_TRIES) {
             delay(HEAD_WAIT_MS)
-            val pose = headset.latestData.hmdPose
-            // Exactly zero is what the SDK gives before the first real reading.
-            if (pose.position != Vector3.ZERO) {
-                val now = scene.openingPose(pose)
-                if (now != null && last?.isCloseTo(now) == true) return now
+            val latest = headset.latestData
+            if (latest !== nothingYet) {
+                val now = scene.openingPose(latest.hmdPose) ?: return
+                readings++
+                // A head at exactly zero is more likely a reading from before tracking settles, so give it longer.
+                val steady = latest.hmdPose.position != Vector3.ZERO && last?.isCloseTo(now) == true
+                if (steady || readings >= SETTLE_TRIES) {
+                    Log.i(TAG, "Opening at $now, ${if (steady) "steady" else "not steady"}, after $attempt tries")
+                    scene.openAt(now)
+                    return
+                }
                 last = now
+            } else if (attempt == SHOW_ANYWAY_TRIES) {
+                Log.i(TAG, "No head position yet. Tracking is ${headset.state}, support is ${headset.supportState}")
+                scene.openAt(null)
             }
         }
-        Log.i(TAG, "Head position not steady. Tracking is ${headset.state}, support is ${headset.supportState}")
-        return last
+        Log.i(TAG, "Gave up on the head position. Tracking is ${headset.state}, support is ${headset.supportState}")
+        // Readings that only began at the very end still beat none, and the view must never stay hidden.
+        scene.openAt(last)
     } finally {
         headset.stop()
     }
@@ -320,6 +334,9 @@ private class NextDoorScene {
     /** The view and its panel. Moved to where you are when the view opens, with your feet at its origin. */
     var owner: Entity? = null
         private set
+
+    /** The floating panel. [openAt] puts it in the view. */
+    var panel: Entity? = null
 
     private class DrawnLight(val storeys: Int, val entity: Entity, val glow: UnlitMaterial, val line: UnlitMaterial)
 
@@ -412,7 +429,7 @@ private class NextDoorScene {
 
     private fun Vector3.toDoubles() = doubleArrayOf(x.toDouble(), y.toDouble(), z.toDouble())
 
-    /** Moves the view to you and shows it. With no pose it is left where PICO opened the Stage. */
+    /** Moves the view to you and shows it. With no pose it is left where it was. */
     fun openAt(opening: OpeningPose?) {
         val owner = owner ?: return
         if (opening != null) {
@@ -422,6 +439,16 @@ private class NextDoorScene {
             }
         }
         owner.enabled = true
+        // Only now, because PICO may never show a panel that was added to something hidden.
+        panel?.let { panel ->
+            panel.transform().apply {
+                position = Vector3(-PANEL_LEFT, PANEL_HEIGHT, -PANEL_AHEAD)
+                // Turned a little to face you.
+                eulerAngles = EulerAngles(0f, PANEL_TURN_DEGREES, 0f)
+            }
+            owner.addChild(panel)
+        }
+        panel = null
     }
 
     /** Sizes the extension, and shows how much of it is past the light line. */
@@ -455,6 +482,7 @@ private class NextDoorScene {
         room?.destroy()
         room = null
         owner = null
+        panel = null
         extension = null
         crossing = null
         lights = emptyList()

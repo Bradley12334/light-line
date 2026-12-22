@@ -44,7 +44,7 @@ class NextDoorViewTest {
     }
 
     @Test
-    fun `the extension's garden corner is in view from 2 point 7 m deep up to the deepest`() {
+    fun `the extension's garden corner is in view at every depth that crosses the 45 degree line`() {
         for (tenths in 27..60) {
             assertTrue(visible(0.0, tenths / 10.0, 1.6), "hidden at ${tenths / 10.0} m")
         }
