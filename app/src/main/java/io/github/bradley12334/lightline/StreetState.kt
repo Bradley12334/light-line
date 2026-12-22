@@ -9,6 +9,7 @@ import kotlin.math.roundToInt
 import lightline.demo.DemoStreet
 import lightline.rules.CouncilGuide
 import lightline.rules.CouncilGuides
+import lightline.rules.CouncilRule
 
 /**
  * The proposal and the council the panel and the street both show. Either one can change it, and the other follows.
@@ -18,6 +19,9 @@ object StreetState {
     var guide: CouncilGuide by mutableStateOf(CouncilGuides.reading)
 
     var storeys by mutableIntStateOf(2)
+
+    /** The rule whose words the panel is showing, or null for the list of checks. */
+    var openRule: CouncilRule? by mutableStateOf(null)
 
     /** Where the depth handle is. It glides freely. */
     var depth by mutableFloatStateOf(DemoStreet.START_DEPTH_METRES.toFloat())

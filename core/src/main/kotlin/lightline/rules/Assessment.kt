@@ -56,8 +56,8 @@ data class DistanceCheck(val kind: DistanceKind, val metres: Double, val minimum
         get() = outcomeOf(metres >= minimumMetres - LightLineRule.TOLERANCE_METRES, rule.outcome)
 }
 
-/** One check in words, short enough for half the width of the checks panel. */
-data class SummaryLine(val text: String, val outcome: CheckOutcome)
+/** One check in words, short enough for half the width of the checks panel, with the council's rule behind it. */
+data class SummaryLine(val text: String, val outcome: CheckOutcome, val rule: CouncilRule)
 
 data class Assessment(
     val guide: CouncilGuide,
@@ -91,23 +91,24 @@ data class Assessment(
                 !line.passes -> "crossed by ${metres("%.2f", line.overshootMetres)}"
                 else -> "clear"
             }
-            add(SummaryLine("${line.angleFromWallDegrees.toInt()}° light line: $words", check.outcome))
+            add(SummaryLine("${line.angleFromWallDegrees.toInt()}° light line: $words", check.outcome, check.rule))
         }
         depth?.let {
             val words = if (it.outcome == CheckOutcome.PASS) "within" else "over"
-            add(SummaryLine("Depth ${metres("%.1f", it.depthMetres)}: $words the ${plain(it.limitMetres)} m guide", it.outcome))
+            add(SummaryLine("Depth ${metres("%.1f", it.depthMetres)}: $words the ${plain(it.limitMetres)} m guide", it.outcome, it.rule))
         }
         for (check in distances) {
-            val name = when (check.kind) {
-                DistanceKind.BACK_TO_BACK -> "Back to back"
-                DistanceKind.WINDOW_TO_WINDOW -> "Window to window"
-                DistanceKind.WINDOW_TO_OTHER_ROOM -> "Window to other room"
-                DistanceKind.WINDOW_TO_BLANK_WALL -> "Window to blank wall"
-                DistanceKind.WINDOW_TO_BOUNDARY -> "Window to fence"
-                DistanceKind.SIDE_TO_BOUNDARY -> "Gap at the side"
+            val distance = metres("%.1f", check.metres)
+            val measured = when (check.kind) {
+                DistanceKind.BACK_TO_BACK -> "Back to back $distance"
+                DistanceKind.WINDOW_TO_WINDOW -> "Windows $distance apart"
+                DistanceKind.WINDOW_TO_OTHER_ROOM -> "Window to other room $distance"
+                DistanceKind.WINDOW_TO_BLANK_WALL -> "Window to blank wall $distance"
+                DistanceKind.WINDOW_TO_BOUNDARY -> "Window to fence $distance"
+                DistanceKind.SIDE_TO_BOUNDARY -> "Gap at the side $distance"
             }
             val words = if (check.outcome == CheckOutcome.PASS) "meets" else "under"
-            add(SummaryLine("$name ${metres("%.1f", check.metres)}: $words ${plain(check.minimumMetres)} m", check.outcome))
+            add(SummaryLine("$measured: $words ${plain(check.minimumMetres)} m", check.outcome, check.rule))
         }
     }
 

@@ -123,20 +123,20 @@ class AssessmentTest {
         val site = site(DistanceKind.BACK_TO_BACK to 23.0, DistanceKind.WINDOW_TO_WINDOW to 20.4, DistanceKind.SIDE_TO_BOUNDARY to 1.0)
         assertEquals(
             listOf(
-                SummaryLine("45° light line: crossed by 1.20 m", CheckOutcome.FAIL),
-                SummaryLine("Depth 4.6 m: over the 4 m guide", CheckOutcome.FLAG),
-                SummaryLine("Back to back 23.0 m: meets 20 m", CheckOutcome.PASS),
+                "45° light line: crossed by 1.20 m" to CheckOutcome.FAIL,
+                "Depth 4.6 m: over the 4 m guide" to CheckOutcome.FLAG,
+                "Back to back 23.0 m: meets 20 m" to CheckOutcome.PASS,
             ),
-            assess(CouncilGuides.reading, 4.6, 2, site).summaryLines(),
+            assess(CouncilGuides.reading, 4.6, 2, site).summaryLines().map { it.text to it.outcome },
         )
         assertEquals(
             listOf(
-                SummaryLine("45° light line: clear", CheckOutcome.PASS),
-                SummaryLine("Depth 3.0 m: within the 3 m guide", CheckOutcome.PASS),
-                SummaryLine("Gap at the side 1.0 m: under 1.5 m", CheckOutcome.FLAG),
-                SummaryLine("Window to window 20.4 m: under 21 m", CheckOutcome.FLAG),
+                "45° light line: clear" to CheckOutcome.PASS,
+                "Depth 3.0 m: within the 3 m guide" to CheckOutcome.PASS,
+                "Gap at the side 1.0 m: under 1.5 m" to CheckOutcome.FLAG,
+                "Windows 20.4 m apart: under 21 m" to CheckOutcome.FLAG,
             ),
-            assess(CouncilGuides.kirklees, 3.0, 2, site).summaryLines(),
+            assess(CouncilGuides.kirklees, 3.0, 2, site).summaryLines().map { it.text to it.outcome },
         )
     }
 }

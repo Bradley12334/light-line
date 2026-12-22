@@ -7,7 +7,8 @@
   "url": "https://images.reading.gov.uk/2019/12/Design-Guide-to-House-Extensions-SPD-adopted-March-2021.pdf",
   "pdf_sha256": "763f673257c3b92a89e82fcaf742bedda6d4add3b4f87ea7cd15890080987147",
   "corrections": [
-    "20 m and 28 m back to back (7.1.1): changed from a flag to a fail. The guide lists them with the light line as reasons an extension is unlikely to be supported. It only leaves room for a good reason on the 4 m depth."
+    "20 m and 28 m back to back (7.1.1): changed from a flag to a fail. The guide lists them with the light line as reasons an extension is unlikely to be supported. It only leaves room for a good reason on the 4 m depth.",
+    "Quotes added to Haiku's: the words that start the list in 7.1.1, and the ones that leave room for more than 4 m."
   ],
   "rules": [
     {
@@ -70,7 +71,15 @@
       "quotes": [
         {
           "pdf_page": 10,
+          "text": "Rear extension proposals would likely not be supported if they demonstrate any of the following:"
+        },
+        {
+          "pdf_page": 10,
           "text": "The rear extension extends more than 4m from the existing dwelling. This applies to both single storey and two storey rear extensions."
+        },
+        {
+          "pdf_page": 10,
+          "text": "In some cases, an extension of more than 4m may be acceptable, but this needs to be justified."
         }
       ]
     },
@@ -89,6 +98,10 @@
       "applies_when": "always",
       "condition": "Two storey development reducing back to back distance between dwellings",
       "quotes": [
+        {
+          "pdf_page": 10,
+          "text": "Rear extension proposals would likely not be supported if they demonstrate any of the following:"
+        },
         {
           "pdf_page": 10,
           "text": "The resulting rear extension would reduce the back to back distance between dwellings to under 20m for two storey developments, 28m for 3 storey developments."
@@ -110,6 +123,10 @@
       "applies_when": "always",
       "condition": "Three storey development reducing back to back distance between dwellings",
       "quotes": [
+        {
+          "pdf_page": 10,
+          "text": "Rear extension proposals would likely not be supported if they demonstrate any of the following:"
+        },
         {
           "pdf_page": 10,
           "text": "The resulting rear extension would reduce the back to back distance between dwellings to under 20m for two storey developments, 28m for 3 storey developments."

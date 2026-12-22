@@ -10,7 +10,8 @@
     "45° lines (Annex 1): changed from a fail to a flag. The guide allows an exception if no unacceptable harm can be shown.",
     "Up to 3 m past the line for two storeys (Annex 1): now marked so that it only applies when next door already has a single storey extension.",
     "7 m from windows to the boundary (3.8): now for two storeys, plus 3 m for each storey above that. Haiku gave a flat 7 m to one, two and three storeys. The paragraph is in the section on two storey extensions, and its drawing shows 7 m on a two storey one.",
-    "12 m to a blank wall (3.8): the extra 3 m for each storey above two was missing."
+    "12 m to a blank wall (3.8): the extra 3 m for each storey above two was missing.",
+    "Quotes put in the order of the guide. The sentence about where the line starts now runs to its end. Its 45o is how the PDF stores a raised o used as a degree sign, and the app shows it as 45°. Added to Haiku's in 3.8: the extra 3 m for each storey, and what the council does when the distance isn't met."
   ],
   "rules": [
     {
@@ -30,7 +31,7 @@
       "quotes": [
         {
           "pdf_page": 26,
-          "text": "A line will be drawn from the point of this window closest to the proposed extension at"
+          "text": "A line will be drawn from the point of this window closest to the proposed extension at a 45o angle (see below)."
         },
         {
           "pdf_page": 28,
@@ -59,12 +60,12 @@
       "condition": "Two storey or higher rear extension measured against the 45 degree line",
       "quotes": [
         {
-          "pdf_page": 29,
-          "text": "If a proposed two storey (or higher) extension breaks the 45-degree guideline the extension will be considered unacceptable unless it can be demonstrated that the proposal will not result in unacceptable harm to residential amenity."
+          "pdf_page": 26,
+          "text": "A line will be drawn from the point of this window closest to the proposed extension at a 45o angle (see below)."
         },
         {
-          "pdf_page": 26,
-          "text": "A line will be drawn from the point of this window closest to the proposed extension at"
+          "pdf_page": 29,
+          "text": "If a proposed two storey (or higher) extension breaks the 45-degree guideline the extension will be considered unacceptable unless it can be demonstrated that the proposal will not result in unacceptable harm to residential amenity."
         }
       ]
     },
@@ -85,12 +86,12 @@
       "condition": "Neighbour already has a single storey extension; measured from the first floor window nearest the extension",
       "quotes": [
         {
-          "pdf_page": 30,
-          "text": "The proposed two storey extension should not break the 45-degree line by more than 3m."
+          "pdf_page": 26,
+          "text": "A line will be drawn from the point of this window closest to the proposed extension at a 45o angle (see below)."
         },
         {
-          "pdf_page": 26,
-          "text": "A line will be drawn from the point of this window closest to the proposed extension at"
+          "pdf_page": 30,
+          "text": "The proposed two storey extension should not break the 45-degree line by more than 3m."
         }
       ]
     },
@@ -117,6 +118,10 @@
         {
           "pdf_page": 13,
           "text": "These distances should be increased by 3m for each additional storey"
+        },
+        {
+          "pdf_page": 13,
+          "text": "If an extension does not meet this standard, we will assess the character of the area and the existing levels of privacy when determining the planning application."
         }
       ]
     },
@@ -143,6 +148,10 @@
         {
           "pdf_page": 13,
           "text": "These distances should be increased by 3m for each additional storey"
+        },
+        {
+          "pdf_page": 13,
+          "text": "If an extension does not meet this standard, we will assess the character of the area and the existing levels of privacy when determining the planning application."
         }
       ]
     }

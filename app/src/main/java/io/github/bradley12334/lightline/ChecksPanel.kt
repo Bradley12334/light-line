@@ -1,6 +1,7 @@
 package io.github.bradley12334.lightline
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.TextUnit
@@ -46,6 +48,9 @@ private val SliderDone = Color(0xFF4A4F57)
  * The checks panel. Turn the dial to a council, pick single or two storey, and drag the depth here or in the street.
  * Every check that council has reruns straight away.
  * It uses the fixed demo street, drawn in 3D in the street under it.
+ *
+ * Pick a check and the panel shows the council's own words for it, in the same place. The street stays under it, so
+ * you can keep pulling the extension while you read.
  */
 @Composable
 fun ChecksPanel(modifier: Modifier = Modifier) {
@@ -56,6 +61,14 @@ fun ChecksPanel(modifier: Modifier = Modifier) {
     // so the checks only rerun when that rounded figure changes.
     val shownDepth = StreetState.shownDepth
     val assessment = remember(guide, shownDepth, storeys) { DemoStreet.assess(guide, shownDepth, storeys) }
+    val lines = assessment.summaryLines()
+
+    // If the height was changed in the view from next door, the rule may not be one of the checks any more.
+    val open = lines.firstOrNull { it.rule == StreetState.openRule }
+    if (open != null) {
+        CouncilWordsPanel(guide, lines, open, modifier)
+        return
+    }
 
     // Every size here is for reading from where the app opens, where the whole window is under half the view's width.
     Column(
@@ -101,8 +114,8 @@ fun ChecksPanel(modifier: Modifier = Modifier) {
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            assessment.summaryLines().chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            lines.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     pair.forEach { CheckLine(it, Modifier.weight(1f)) }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
@@ -110,7 +123,7 @@ fun ChecksPanel(modifier: Modifier = Modifier) {
         }
 
         Text(
-            text = "${guide.name} guide, ${guide.date}. A screening check, not a planning decision.",
+            text = "Pick a check to read ${guide.name}'s own words. A screening check, not a planning decision.",
             style = PicoTheme.typography.bodyMedium,
             fontSize = 18.sp,
             lineHeight = 22.sp,
@@ -119,10 +132,18 @@ fun ChecksPanel(modifier: Modifier = Modifier) {
     }
 }
 
-/** One check, with a dot in the colour of its result. */
+/** One check, with a dot in the colour of its result. Picking it opens the council's words. */
 @Composable
 private fun CheckLine(line: SummaryLine, modifier: Modifier = Modifier) {
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = modifier
+            .height(40.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White)
+            .clickable { openWords(line) }
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Box(Modifier.size(14.dp).background(panelColours(line.outcome).first, CircleShape))
         Text(
             text = line.text,
@@ -130,8 +151,9 @@ private fun CheckLine(line: SummaryLine, modifier: Modifier = Modifier) {
             fontSize = 22.sp,
             lineHeight = 28.sp,
             maxLines = 1,
-            modifier = Modifier.padding(start = 8.dp),
+            modifier = Modifier.padding(start = 8.dp).weight(1f),
         )
+        Text(text = "›", color = SliderDone, fontSize = 26.sp, lineHeight = 28.sp, maxLines = 1)
     }
 }
 
